@@ -1,0 +1,244 @@
+.root { max-width: 1200px; }
+
+.loading {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-faint);
+  letter-spacing: 0.2em;
+  padding: 60px;
+  text-align: center;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+
+.sub {
+  color: var(--text-dim);
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.uploadBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--accent);
+  color: #fff;
+  padding: 10px 18px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  transition: background 0.15s;
+  margin-top: 4px;
+}
+
+.uploadBtn:hover { background: var(--accent-dim); }
+
+.filters {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 16px;
+}
+
+.filterBtn {
+  background: transparent;
+  color: var(--text-dim);
+  padding: 6px 14px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  border: 1px solid var(--border);
+  transition: all 0.15s;
+}
+
+.filterBtn:hover { color: var(--text); border-color: var(--border-bright); }
+
+.filterActive {
+  color: var(--accent);
+  border-color: rgba(255,107,26,0.4);
+  background: var(--accent-glow);
+}
+
+.empty {
+  text-align: center;
+  padding: 80px 20px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.15em;
+  color: var(--text-faint);
+}
+
+.emptyIcon {
+  font-size: 40px;
+  margin-bottom: 16px;
+  opacity: 0.3;
+}
+
+.emptySub {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-faint);
+  margin-top: 6px;
+  letter-spacing: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.15s, transform 0.15s;
+  overflow: hidden;
+}
+
+.card:hover {
+  border-color: var(--border-bright);
+  transform: translateY(-2px);
+}
+
+.thumb {
+  position: relative;
+  height: 160px;
+  background: var(--bg-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.thumbBg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 20px 20px;
+  opacity: 0.3;
+}
+
+.playIcon {
+  color: var(--accent);
+  opacity: 0.7;
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 8px var(--accent));
+  transition: all 0.15s;
+}
+
+.card:hover .playIcon {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.triggerTag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--c);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+  padding: 3px 8px;
+  backdrop-filter: blur(4px);
+}
+
+.duration {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  background: rgba(0,0,0,0.6);
+  padding: 2px 6px;
+}
+
+.cardBody {
+  padding: 14px 16px;
+}
+
+.filename {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 8px;
+}
+
+.metaRow {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.metaItem {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.location {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  margin-top: 4px;
+}
+
+.speed {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-top: 4px;
+}
+
+.deleteBtn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(0,0,0,0.5);
+  color: var(--text-dim);
+  padding: 5px;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+  backdrop-filter: blur(4px);
+  opacity: 0;
+}
+
+.card:hover .deleteBtn { opacity: 1; }
+
+.deleteBtn:hover {
+  color: var(--red);
+  border-color: rgba(232,64,64,0.4);
+  background: rgba(232,64,64,0.1);
+}
