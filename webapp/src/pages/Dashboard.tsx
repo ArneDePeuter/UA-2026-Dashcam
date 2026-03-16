@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Mic, Camera, Clock, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Mic, Camera, Clock, type LucideIcon } from 'lucide-react';
 
 import { fetchVideos } from '../lib/api';
 import type { Video, VideoListResponse, Trigger } from '../types/videoTypes';
@@ -159,7 +159,6 @@ export default function Dashboard() {
                 <tr>
                   <th>TRIGGER</th>
                   <th>DATE / TIME</th>
-                  <th>LOCATION</th>
                   <th>SPEED</th>
                   <th>FILE</th>
                   <th />
@@ -194,7 +193,8 @@ export default function Dashboard() {
 
                       <td>
                         <button className={styles.viewBtn}>
-                          VIEW →
+                          <span>VIEW</span>
+                          <ArrowRight size={10} />
                         </button>
                       </td>
                     </tr>
@@ -208,7 +208,8 @@ export default function Dashboard() {
                   className={styles.allBtn}
                   onClick={() => navigate('/videos')}
               >
-                VIEW ALL {data.total} RECORDINGS →
+                <span>VIEW ALL {data.total} RECORDINGS</span>
+                <ArrowRight size={16} />
               </button>
           )}
 

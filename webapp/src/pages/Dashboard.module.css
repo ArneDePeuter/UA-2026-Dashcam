@@ -181,6 +181,9 @@
 }
 
 .viewBtn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   background: transparent;
   color: var(--accent);
   font-size: 11px;
@@ -195,6 +198,9 @@
 }
 
 .allBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 16px;
   background: transparent;
   color: var(--text-dim);
