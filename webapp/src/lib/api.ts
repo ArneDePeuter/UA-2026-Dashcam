@@ -26,7 +26,6 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-// ── Mock helpers ──────────────────────────────────────────────────────────────
 
 const MOCK_TOKEN = 'mock.eyJzdWIiOiJtb2NrLXVzZXIifQ.mock';
 

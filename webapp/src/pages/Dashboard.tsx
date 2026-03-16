@@ -96,7 +96,7 @@ export default function Dashboard() {
   // Videos, counts and latests videos to show
   const videos: Video[] = data.videos;
   const crashCount= videos.filter(v => v.trigger === 'crash').length;
-  const manualCount= videos.filter(v => v.trigger !== 'crash').length;
+  const voiceCount= videos.filter(v => v.trigger === 'voice').length;
   const latestVideos = videos.slice(0, 5);
 
   return (
@@ -132,16 +132,11 @@ export default function Dashboard() {
           <StatCard
               label="CRASH DETECTED"
               value={crashCount}
-              sub={
-                data.total
-                    ? `${Math.round((crashCount / data.total) * 100)}% of events`
-                    : '—'
-              }
           />
 
           <StatCard
-              label="MANUAL TRIGGERS"
-              value={manualCount}
+              label="VOICE TRIGGERED"
+              value={voiceCount}
           />
         </div>
 
