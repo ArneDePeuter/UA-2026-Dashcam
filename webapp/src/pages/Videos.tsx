@@ -84,7 +84,7 @@ export default function Videos() {
       </div>
 
       <div className={styles.filters}>
-        {(['all', 'crash', 'manual', 'voice'] as FilterValue[]).map(f => (
+        {(['all', 'crash', 'voice'] as FilterValue[]).map(f => (
           <button
             key={f}
             className={`${styles.filterBtn} ${filter === f ? styles.filterActive : ''}`}
