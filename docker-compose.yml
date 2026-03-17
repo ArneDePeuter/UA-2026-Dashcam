@@ -25,8 +25,6 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres:/docker-entrypoint-initdb.d
-    ports:
-      - "5432:5432"
     restart: always
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U user"]
@@ -35,17 +33,18 @@ services:
       retries: 5
       start_period: 10s
 
-  auth:
+  device:
     build:
-      context: ./backend/auth
-    container_name: auth
+      context: ./backend/device
+    container_name: device
     depends_on:
       db:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${PGRES_USER:?Postgres user is required}:${PGRES_PWD:?Postgres password is required}@db:5432/auth
-      - JWT_SECRET_KEY=${JWT_SECRET}
-      - ROOT_PATH=/api/auth
+      - DATABASE_URL=postgresql+asyncpg://${PGRES_USER:?Postgres user is required}:${PGRES_PWD:?Postgres password is required}@db:5432/device
+      - ROOT_PATH=/api/devices
+      - DOMAIN=${DOMAIN:?Auth0 domain is required}
+      - AUDIENCE=${AUDIENCE:?Auth0 audience is required}
     restart: always
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8000/health"]
@@ -56,38 +55,10 @@ services:
     labels:
       - "traefik.enable=true"
 
-      - "traefik.http.routers.auth.rule=PathPrefix(`/api/auth`)"
-      - "traefik.http.routers.auth.entrypoints=web"
-
-      - "traefik.http.services.auth.loadbalancer.server.port=8000"
-
-      - "traefik.http.middlewares.auth.forwardauth.address=http://auth:8000/api/auth/validate"
-      - "traefik.http.middlewares.auth.forwardauth.authResponseHeaders=X-User-Id"
-
-  test:
-    build:
-      context: ./backend/test
-    container_name: test
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      - ROOT_PATH=/api/test
-    restart: always
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8000/health"]
-      interval: 60s
-      timeout: 10s
-      retries: 5
-      start_period: 10s
-    labels:
-      - "traefik.enable=true"
-
-      - "traefik.http.routers.test.rule=PathPrefix(`/api/test`)"
+      - "traefik.http.routers.test.rule=PathPrefix(`/api/devices`)"
       - "traefik.http.routers.test.entrypoints=web"
 
       - "traefik.http.services.test.loadbalancer.server.port=8000"
 
-      - "traefik.http.routers.test.middlewares=auth"
 volumes:
   postgres_data:

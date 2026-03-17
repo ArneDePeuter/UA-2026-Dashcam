@@ -1,9 +1,9 @@
 from fastapi import FastAPI
-from app.routes import router
 from contextlib import asynccontextmanager
 import os
 
 from app.db import Base, engine
+from app.routes import router
 
 
 @asynccontextmanager
@@ -16,16 +16,27 @@ async def lifespan(app: FastAPI):
         raise
     yield
 
+
 app = FastAPI(
     root_path=os.getenv("ROOT_PATH"),
-    title="Auth Service",
-    description="Authentication service",
+    title="Device Service",
+    description="Device management service",
     version="1.0.0",
     lifespan=lifespan,
 )
+
 
 @app.get("/health", tags=["Health"])
 async def health_check():
     return {"status": "ok"}
 
+
 app.include_router(router)
+
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
