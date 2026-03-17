@@ -1,4 +1,3 @@
 Needed env vars:
 - DATABASE_URL
-- JWT_SECRET_KEY
 - ROOT_PATH
