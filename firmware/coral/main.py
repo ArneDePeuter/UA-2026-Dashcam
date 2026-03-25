@@ -1,9 +1,9 @@
 import asyncio
 from queue import Queue
 
-from dashcam import video
-from dashcam.core.pubsub import EventBus
-from dashcam.core.events import CrashEvent
+import video
+from core.pubsub import EventBus
+from core.events import CrashEvent
 
 
 async def main() -> None:
@@ -19,13 +19,6 @@ async def main() -> None:
         width=None,
         height=None,
     )
-
-    crash_detector = video.SimpleCrashDetector(
-        frame_queue=frame_queue,
-        event_bus=event_bus,
-        cooldown_seconds=5.0,
-    )
-
     clip_recorder = video.ClipRecorder(
         camera=camera,
         post_event_seconds=5.0,
@@ -33,7 +26,6 @@ async def main() -> None:
     event_bus.subscribe_sync(CrashEvent, clip_recorder)
 
     camera.start()
-    crash_detector.start()
 
     try:
         while True:
@@ -41,7 +33,6 @@ async def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        crash_detector.stop()
         camera.stop()
         await event_bus.shutdown()
 
