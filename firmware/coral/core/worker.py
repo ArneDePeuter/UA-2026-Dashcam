@@ -21,6 +21,7 @@ class AsyncWorker(Worker, ABC):
     async def stop(self) -> None:
         ...
 
+
 class ThreadWorker(SyncWorker, ABC):
     def __init__(self, *, name: str) -> None:
         self._name = name
@@ -62,6 +63,7 @@ class ThreadWorker(SyncWorker, ABC):
 
     def cleanup(self) -> None:
         pass
+
 
 class TaskWorker(AsyncWorker, ABC):
     def __init__(self) -> None:
