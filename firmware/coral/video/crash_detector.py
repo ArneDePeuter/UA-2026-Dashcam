@@ -1,9 +1,9 @@
 from abc import ABC, abstractmethod
 from queue import Queue, Empty
 
-from ..core.events import CrashEvent
-from ..core.worker import ThreadWorker
-from ..core.pubsub import EventBus
+from core.events import CrashEvent
+from core.worker import ThreadWorker
+from core.pubsub import EventBus
 from .frame import Frame
 
 

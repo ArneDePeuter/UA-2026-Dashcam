@@ -1,6 +1,5 @@
 
 import socket
-import time
 import ujson
 
 
@@ -16,11 +15,17 @@ class SocketDataHandler(DataHandler):
         self.sock = None
 
     def connect_socket(self):
+        s = None
         try:
             s = socket.socket()
             s.connect((self.ip, self.port))
             return s
         except Exception:
+            if s is not None:
+                try:
+                    s.close()
+                except Exception:
+                    pass
             return None
     
     def handle(self, data: dict) -> None:

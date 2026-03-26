@@ -5,7 +5,7 @@ from threading import Lock
 from typing import Optional, Deque, List
 import cv2
 
-from ..core.worker import ThreadWorker
+from core.worker import ThreadWorker
 from .frame import Frame
 
 

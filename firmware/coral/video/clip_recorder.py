@@ -2,8 +2,8 @@ import time
 from threading import Lock
 import cv2
 
-from ..core.events import CrashEvent
-from ..core.pubsub import SyncSubscriber
+from core.events import CrashEvent
+from core.pubsub import SyncSubscriber
 from .camera import Camera
 
 
