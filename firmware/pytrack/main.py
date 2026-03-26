@@ -12,7 +12,7 @@ SSID = 'coral-ap'
 PASSWORD = 'strongpass123'
 CONFIG = ('192.168.4.3', '255.255.255.0', '192.168.4.1', '192.168.4.1')
 CORAL_IP = '192.168.4.1'
-PORT = 9000
+PORT = 9001
 SENSOR_DELAY = 1
 
 
