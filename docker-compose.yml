@@ -22,7 +22,7 @@ services:
     container_name: webapp
     labels:
       - traefik.enable=true
-      - traefik.http.routers.webapp.rule=Host(`localhost`)
+      - traefik.http.routers.webapp.rule=Host(`localhost`) || Host(`dashcam.prisoneer.org`)
       - traefik.http.routers.webapp.entrypoints=web
       - traefik.http.services.webapp.loadbalancer.server.port=80
     restart: always
@@ -70,6 +70,16 @@ services:
       - "traefik.http.routers.test.entrypoints=web"
 
       - "traefik.http.services.test.loadbalancer.server.port=8000"
+
+  # for demo purpose only, so we have https in local development without setting up certs
+  # op run --env-file=.env -- docker compose up -d --build --remove-orphans
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   container_name: cloudflared
+  #   command: tunnel --no-autoupdate run --token ${TUNNEL_KEY:?Tunnel key is required}
+  #   restart: always
+  #   depends_on:
+  #     - traefik
 
 volumes:
   postgres_data:
