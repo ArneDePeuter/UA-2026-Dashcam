@@ -2,11 +2,15 @@ from abc import ABC, abstractmethod
 from collections import defaultdict
 from typing import Generic, TypeVar, cast, Dict, List, Type, Set
 import asyncio
+import logging
 
 from .events import Event
 
 
 E = TypeVar("E", bound=Event)
+
+
+logger = logging.getLogger(__name__)
 
 
 class AsyncSubscriber(ABC, Generic[E]):
@@ -97,7 +101,7 @@ class EventBus(Publisher):
         try:
             await self._loop.run_in_executor(None, subscriber.handle, event)
         except Exception as exc:
-            print(f"Sync subscriber failed: {exc!r}")
+            logger.error(f"Sync subscriber failed: {exc!r}")
 
     async def _safe_handle_async(
         self,
@@ -107,4 +111,4 @@ class EventBus(Publisher):
         try:
             await subscriber.handle(event)
         except Exception as exc:
-            print(f"Async subscriber failed: {exc!r}")
+            logger.error(f"Async subscriber failed: {exc!r}")

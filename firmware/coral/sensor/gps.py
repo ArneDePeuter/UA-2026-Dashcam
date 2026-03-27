@@ -1,14 +1,17 @@
 import json
 import socket
-import threading
-from collections import deque
 from dataclasses import dataclass
-from typing import Deque, List, Optional, Tuple
-from datetime import datetime
+from typing import Optional, Tuple
+from datetime import datetime, timedelta
+import logging
 
 from core.worker import ThreadWorker
+from core.timedcollection import TimedCollection
 
 
+logger = logging.getLogger(__name__)
+
+    
 @dataclass
 class GpsSample:
     latitude: Optional[float]
@@ -20,6 +23,7 @@ class GpsServer(ThreadWorker):
     def __init__(
         self,
         *,
+        window: timedelta,
         host: str = "0.0.0.0",
         port: int = 9001
     ) -> None:
@@ -30,12 +34,7 @@ class GpsServer(ThreadWorker):
         self._server_socket: Optional[socket.socket] = None
         self._client_socket: Optional[socket.socket] = None
 
-        self._buffer: Deque[GpsSample] = deque()
-        self._buffer_lock = threading.Lock()
-
-    def get_buffer_snapshot(self) -> List[GpsSample]:
-        with self._buffer_lock:
-            return list(self._buffer)
+        self.collection: TimedCollection[GpsSample] = TimedCollection(window=window)
 
     def run(self) -> None:
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -45,7 +44,7 @@ class GpsServer(ThreadWorker):
         srv.settimeout(0.5)
 
         self._server_socket = srv
-        print(f"GpsServer listening on {self._host}:{self._port}")
+        logger.info(f"server listening on {self._host}:{self._port}")
 
         try:
             while not self.stopping:
@@ -87,7 +86,7 @@ class GpsServer(ThreadWorker):
 
     def _handle_client(self, conn: socket.socket, addr: Tuple[str, int]) -> None:
         client_ip, client_port = addr
-        print(f"GpsServer connected: {client_ip}:{client_port}")
+        logger.info(f"client connected: {client_ip}:{client_port}")
 
         buf = b""
 
@@ -113,14 +112,12 @@ class GpsServer(ThreadWorker):
                             continue
 
                         sample = self._parse_line(raw)
-                        print(f"GpsServer received sample: {sample}")
-                        with self._buffer_lock:
-                            self._buffer.append(sample)
+                        self.collection.insert(ts=sample.capture_time, value=sample)
 
         except Exception as exc:
-            print(f"GpsServer client error {client_ip}:{client_port} -> {exc}")
+            logger.error(f"client error {client_ip}:{client_port} -> {exc}")
         finally:
-            print(f"GpsServer disconnected: {client_ip}:{client_port}")
+            logger.info(f"client disconnected: {client_ip}:{client_port}")
 
     def _parse_line(self, raw: str) -> GpsSample:
         payload = json.loads(raw)

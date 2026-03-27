@@ -11,12 +11,12 @@ class Event:
 @dataclass
 class CrashEvent(Event):
     reason: str
-    timestamp: Optional[datetime] = None
+    capture_time: Optional[datetime] = None
     id: Optional[str] = None
 
     def __post_init__(self) -> None:
-        if self.timestamp is None:
-            self.timestamp = datetime.now(tz=timezone.utc)
+        if self.capture_time is None:
+            self.capture_time = datetime.now(tz=timezone.utc)
 
         if self.id is None:
-            self.id = f"{int(self.timestamp.timestamp() * 1000)}"
+            self.id = f"{int(self.capture_time.timestamp() * 1000)}"
