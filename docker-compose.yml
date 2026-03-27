@@ -11,13 +11,18 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml
     restart: always
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.traefik.rule=Host(`traefik.localhost`)
+      - traefik.http.routers.traefik.entrypoints=web
+      - traefik.http.routers.traefik.service=api@internal
 
   webapp:
     build: ./webapp
     container_name: webapp
     labels:
       - traefik.enable=true
-      - traefik.http.routers.webapp.rule=Host(`webapp.localhost`)
+      - traefik.http.routers.webapp.rule=Host(`localhost`)
       - traefik.http.routers.webapp.entrypoints=web
       - traefik.http.services.webapp.loadbalancer.server.port=80
     restart: always
