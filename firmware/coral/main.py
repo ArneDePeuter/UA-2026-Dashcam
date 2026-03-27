@@ -1,47 +1,78 @@
 import asyncio
-from queue import Queue
+from datetime import timedelta
+import logging
+import signal
 
-import video
-from core.pubsub import EventBus
 from core.events import CrashEvent
+from core.pubsub import EventBus
 from sensor import gps, accelerometer
+from video import camera
+from upload import filesystem
+from detector import cli_detector
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[logging.StreamHandler()]
+)
+logger = logging.getLogger(__name__)
 
 async def main() -> None:
-    frame_queue: Queue[video.Frame] = Queue(maxsize=32)
+    pre_capture_timedelta = timedelta(seconds=5)
+    post_capture_timedelta = timedelta(seconds=5)
+    extra_wait_timedelta = timedelta(seconds=1)
+    capture_window = pre_capture_timedelta + post_capture_timedelta + extra_wait_timedelta
 
     event_bus = EventBus(asyncio.get_running_loop())
 
-    # camera = video.Camera(
-    #     frame_queue=frame_queue,
-    #     device_index=0,
-    #     fps=30.0,
-    #     buffer_seconds=10.0,
-    #     width=None,
-    #     height=None,
-    # )
-    # clip_recorder = video.ClipRecorder(
-    #     camera=camera,
-    #     post_event_seconds=5.0,
-    # )
-    # event_bus.subscribe_sync(CrashEvent, clip_recorder)
+    FPS = 10.0
+    camera_ = camera.Camera(
+        window=capture_window,
+        device_index=0,
+        fps=FPS,
+        width=640,
+        height=480,
+    )
+    gps_server = gps.GpsServer(window=capture_window, port=9001)
+    accelerometer_server = accelerometer.AccelerometerServer(window=capture_window, port=9000)
 
-    gps_server = gps.GpsServer(port=9001)
-    accelerometer_server = accelerometer.AccelerometerServer(port=9000)
+    cli_detector_ = cli_detector.CliDetector(event_bus=event_bus)
 
-    # camera.start()
-    gps_server.start()
-    accelerometer_server.start()
+    filesystem_storer = filesystem.FilesystemStorer(
+        pre_capture_timedelta=pre_capture_timedelta,
+        post_capture_timedelta=post_capture_timedelta,
+        extra_wait_timedelta=extra_wait_timedelta,
+        storage_directory="./events",
+        camera_fps=FPS,
+        frame_collection=camera_.collection,
+        gps_collection=gps_server.collection,
+        accelerometer_collection=accelerometer_server.collection,
+    )
+    event_bus.subscribe_sync(CrashEvent, filesystem_storer)
 
-    try:
-        while True:
-            await asyncio.sleep(1)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        # camera.stop()
-        gps_server.stop()
-        accelerometer_server.stop()
-        await event_bus.shutdown()
+    thread_workers = [camera_, gps_server, accelerometer_server, cli_detector_]
+
+    for worker in thread_workers:
+        worker.start()
+
+    stop_event = asyncio.Event()
+
+    def shutdown():
+        stop_event.set()
+        logger.info("Shutdown signal received, stopping workers...")
+    
+    loop = asyncio.get_running_loop()
+    loop.add_signal_handler(signal.SIGINT, shutdown)
+    loop.add_signal_handler(signal.SIGTERM, shutdown)
+
+    logger.info("System is running. Press Ctrl+C to stop.")
+
+    await stop_event.wait()
+
+    for worker in thread_workers:
+        worker.stop()
+    await event_bus.shutdown()
 
 if __name__ == "__main__":
     asyncio.run(main())
