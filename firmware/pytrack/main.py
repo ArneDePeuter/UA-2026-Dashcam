@@ -57,7 +57,7 @@ socket_connected = True
 
 while True:
     now = utc_iso(rtc)
-    lon, lat = gps.coordinates()
+    lat, lon = gps.coordinates()
     sent = data_handler.handle({
         'ts': now,
         'type': 'gps',
