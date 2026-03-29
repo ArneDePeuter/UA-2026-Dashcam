@@ -75,13 +75,16 @@
   align-items: center;
   gap: 8px;
   margin-top: 5px;
+  min-height: 18px;
 }
 
 .idLabel {
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.15em;
   color: var(--text-faint);
+  line-height: 1;
+  align-self: center;
 }
 
 .idCode {
@@ -91,6 +94,9 @@
   background: transparent;
   border: none;
   padding: 0;
+  line-height: 1;
+  display: block;
+  align-self: center;
 }
 
 /* ── API key chip ── */
@@ -103,14 +109,17 @@
   padding: 8px 12px;
   flex-shrink: 0;
   max-width: 320px;
+  min-height: 36px;
 }
 
 .apiKeyLabel {
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: 0.15em;
   color: var(--text-faint);
   flex-shrink: 0;
+  line-height: 1;
+  align-self: center;
 }
 
 .apiKeyVal {
@@ -125,6 +134,9 @@
   white-space: nowrap;
   flex: 1;
   min-width: 0;
+  line-height: 1;
+  display: block;
+  align-self: center;
 }
 
 .copyBtn {

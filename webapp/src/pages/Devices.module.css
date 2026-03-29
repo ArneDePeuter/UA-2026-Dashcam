@@ -218,15 +218,18 @@
   background: var(--bg-2);
   border: 1px solid var(--border);
   padding: 7px 10px;
+  min-height: 32px;
 }
 
 .apiKeyLabel {
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: 0.15em;
   color: var(--text-faint);
   flex-shrink: 0;
   white-space: nowrap;
+  line-height: 1;
+  align-self: center;
 }
 
 .apiKey {
@@ -241,6 +244,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1;
+  display: block;
+  align-self: center;
 }
 
 .copyBtn {
@@ -262,15 +268,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 20px;
 }
 
 .devIdCode {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   background: transparent;
   border: none;
   padding: 0;
+  line-height: 1;
+  display: block;
+  align-self: center;
 }
 
 /* ── Dashboard button ── */
