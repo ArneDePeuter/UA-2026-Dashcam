@@ -36,7 +36,10 @@ export default function Devices() {
   }, []);
 
   async function handleAdd() {
-    if (!addName.trim()) return;
+    if (!addName.trim()) {
+      return;
+    }
+
     setAddLoading(true);
     try {
       const dev = await createDevice(addName.trim());
@@ -51,7 +54,10 @@ export default function Devices() {
   }
 
   async function handleRename(deviceId: string) {
-    if (!renameName.trim()) return;
+    if (!renameName.trim()) {
+      return;
+    }
+
     try {
       const updated = await updateDevice(deviceId, renameName.trim());
       setDevices(prev => prev.map(d => d.device_id === deviceId ? updated : d));
@@ -153,8 +159,12 @@ export default function Devices() {
                     value={renameName}
                     onChange={e => setRenameName(e.target.value)}
                     onKeyDown={e => {
-                      if (e.key === 'Enter') handleRename(dev.device_id);
-                      if (e.key === 'Escape') setRenameId(null);
+                      if (e.key === 'Enter') {
+                        handleRename(dev.device_id);
+                      }
+                      if (e.key === 'Escape') {
+                        setRenameId(null);
+                      }
                     }}
                     autoFocus
                   />
@@ -231,10 +241,13 @@ export default function Devices() {
 
             <input
               className={styles.modalInput}
-              placeholder="e.g. Tesla Model 3 – Wagen 1"
               value={addName}
               onChange={e => setAddName(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') handleAdd(); }}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  handleAdd();
+                }
+              }}
               autoFocus
             />
 
