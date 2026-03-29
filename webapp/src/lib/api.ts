@@ -1,5 +1,6 @@
 import type { Video, VideoListResponse } from '../types/videoTypes.ts';
 import type { TokenResponse } from '../types/tokenTypes.ts';
+import type { Device } from '../types/deviceTypes.ts';
 
 
 const MOCK = import.meta.env.VITE_MOCK === 'true';
@@ -185,3 +186,83 @@ export async function deleteVideo(id: string): Promise<void> {
   });
   await handleResponse<unknown>(res);
 }
+
+
+
+const MOCK_DEVICES: Device[] = [
+  {
+    device_id: 'dev-001',
+    user_id: 'user-mock',
+    name: 'Tesla Model 3 – Wagen 1',
+    x_api_key: 'dsk_mock_aabbccdd1111',
+  },
+  {
+    device_id: 'dev-002',
+    user_id: 'user-mock',
+    name: 'Bestelwagen Depot Gent',
+    x_api_key: 'dsk_mock_eeff22334455',
+  },
+];
+
+export async function fetchDevices(): Promise<Device[]> {
+  if (MOCK) {
+    await delay(300);
+    return [...MOCK_DEVICES];
+  }
+  const res = await fetch(`${BASE}/devices/`, { headers: authHeaders() });
+  return handleResponse<Device[]>(res);
+}
+
+export async function createDevice(name: string): Promise<Device> {
+  if (MOCK) {
+    await delay(400);
+    const dev: Device = {
+      device_id: `dev-${Date.now()}`,
+      user_id: 'user-mock',
+      name,
+      x_api_key: `dsk_mock_${Math.random().toString(36).slice(2, 14)}`,
+    };
+    MOCK_DEVICES.push(dev);
+    return dev;
+  }
+  const res = await fetch(`${BASE}/devices/`, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ name }),
+  });
+  return handleResponse<Device>(res);
+}
+
+export async function updateDevice(deviceId: string, name: string): Promise<Device> {
+  if (MOCK) {
+    await delay(300);
+    const dev = MOCK_DEVICES.find(d => d.device_id === deviceId);
+    if (!dev) throw new Error('Device not found');
+    dev.name = name;
+    return { ...dev };
+  }
+  const res = await fetch(`${BASE}/devices/${deviceId}`, {
+    method: 'PUT',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ name }),
+  });
+  return handleResponse<Device>(res);
+}
+
+export async function deleteDevice(deviceId: string): Promise<void> {
+  if (MOCK) {
+    await delay(300);
+    const idx = MOCK_DEVICES.findIndex(d => d.device_id === deviceId);
+    if (idx !== -1) MOCK_DEVICES.splice(idx, 1);
+    return;
+  }
+  const res = await fetch(`${BASE}/devices/${deviceId}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  await handleResponse<unknown>(res);
+}
+
+
+
+

@@ -6,6 +6,7 @@ import {
   LogOut,
   Shield,
   ChevronDown,
+  Cpu,
 } from 'lucide-react';
 import { useAuth0 } from '@auth0/auth0-react';
 
@@ -18,7 +19,9 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (!profileRef.current) return;
+      if (!profileRef.current) {
+        return;
+      }
       if (!profileRef.current.contains(event.target as Node)) {
         setMenuOpen(false);
       }
@@ -81,6 +84,16 @@ export default function Layout({ children }: { children: ReactNode }) {
           >
             <Video size={16} />
             RECORDINGS
+          </NavLink>
+
+          <NavLink
+              to="/devices"
+              className={({ isActive }) =>
+                  `${styles.link} ${isActive ? styles.linkActive : ''}`
+              }
+          >
+            <Cpu size={16} />
+            DEVICES
           </NavLink>
         </nav>
 
