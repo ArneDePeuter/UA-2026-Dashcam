@@ -37,7 +37,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
     throw new Error(err.detail ?? 'Request failed');
   }
 
-  return res.json() as Promise<T>;
+  return await res.json() as Promise<T>;
 }
 
 

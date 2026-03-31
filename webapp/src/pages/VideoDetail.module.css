@@ -29,7 +29,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 11px;
   letter-spacing: 0.12em;
   --c: var(--accent);
@@ -68,7 +68,7 @@
 }
 
 .recorded {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 11px;
   color: var(--text-faint);
   letter-spacing: 0.06em;
@@ -152,7 +152,7 @@
 }
 
 .notesLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 9px;
   letter-spacing: 0.2em;
   color: var(--text-faint);
@@ -181,7 +181,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.2em;
   color: var(--text-faint);
@@ -201,7 +201,7 @@
 .dataRow:last-child { border-bottom: none; }
 
 .dataLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.1em;
   color: var(--text-faint);
@@ -212,14 +212,14 @@
   color: var(--text);
 }
 
-.mono { font-family: var(--font-mono); font-size: 11px; }
+.mono { font-family: var(--font-mono), monospace; font-size: 11px; }
 
 .mapsLink {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   margin-top: 10px;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.1em;
   color: var(--accent);
@@ -243,7 +243,7 @@
 }
 
 .severityLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 11px;
   color: var(--text-dim);
   letter-spacing: 0.08em;

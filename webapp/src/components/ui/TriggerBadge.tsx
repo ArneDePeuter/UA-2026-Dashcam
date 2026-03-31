@@ -1,52 +1,36 @@
 import React from 'react';
-import { AlertTriangle, Mic, type LucideIcon } from 'lucide-react';
 
+import { TRIGGER_META, TRIGGER_META_SHORT } from './triggerMeta';
 import type { Trigger } from '../../types/videoTypes';
+import styles from './TriggerBadge.module.css';
 
 
-// ── Trigger metadata ──────────────────────────────────────────────────────────
-
-/** Visual metadata for a recording trigger type. */
-export interface TriggerMeta {
-  icon: LucideIcon;
-  label: string;
-  color: string;
-}
-
-/**
- * Full-length labels used in tables and detail views.
- * Single source of truth — previously duplicated across 4 pages.
- */
-export const TRIGGER_META: Record<Trigger, TriggerMeta> = {
-  crash: { icon: AlertTriangle, label: 'CRASH DETECTED', color: 'var(--red)' },
-  voice: { icon: Mic,           label: 'VOICE TRIGGER',  color: 'var(--yellow)' },
-};
-
-/**
- * Short labels used in grid cards where horizontal space is limited.
- */
-export const TRIGGER_META_SHORT: Record<Trigger, TriggerMeta> = {
-  crash: { icon: AlertTriangle, label: 'CRASH', color: 'var(--red)' },
-  voice: { icon: Mic,           label: 'VOICE', color: 'var(--yellow)' },
-};
-
-
-// ── Component ─────────────────────────────────────────────────────────────────
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 interface TriggerBadgeProps {
   trigger: Trigger;
   /**
    * When true, uses the short label variant ("CRASH" instead of "CRASH DETECTED").
-   * Intended for compact grid cards. Defaults to false.
+   * Intended for compact grid cards where horizontal space is limited.
+   * Defaults to false.
    */
   short?: boolean;
+  /** Optional extra class merged onto the root element. */
   className?: string;
 }
 
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
 /**
- * Coloured pill badge showing the trigger type of a recording.
- * Styling is applied via inline CSS custom properties so the component
- * stays portable without requiring a separate CSS module.
+ * Coloured pill badge that shows the trigger type of a recording.
+ *
+ * The colour is driven by the --c CSS custom property set inline per instance,
+ * which keeps the component stateless and portable.
+ *
+ * Metadata (icons, labels, colours) is imported from triggerMeta.ts rather than
+ * defined here, so this file only exports a component and satisfies the
+ * react-refresh/only-export-components ESLint rule.
  */
 export function TriggerBadge({ trigger, short = false, className }: TriggerBadgeProps) {
   const meta = short ? TRIGGER_META_SHORT[trigger] : TRIGGER_META[trigger];
@@ -54,21 +38,8 @@ export function TriggerBadge({ trigger, short = false, className }: TriggerBadge
 
   return (
     <span
-      className={className}
-      style={{
-        '--c': color,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '4px',
-        fontFamily: 'var(--font-mono)',
-        fontSize: '10px',
-        letterSpacing: '0.1em',
-        color: 'var(--c)',
-        background: 'color-mix(in srgb, var(--c) 10%, transparent)',
-        border: '1px solid color-mix(in srgb, var(--c) 30%, transparent)',
-        padding: '3px 8px',
-        whiteSpace: 'nowrap',
-      } as React.CSSProperties}
+      className={`${styles.badge} ${className ?? ''}`}
+      style={{ '--c': color } as React.CSSProperties}
     >
       <Icon size={10} />
       {label}

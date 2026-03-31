@@ -148,7 +148,7 @@ function AddDeviceModal({ onAdd, onClose }: AddDeviceModalProps) {
 
   async function handleSubmit() {
     if (!name.trim()) {
-      return;
+      return
     }
 
     setLoading(true);

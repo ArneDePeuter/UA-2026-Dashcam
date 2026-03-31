@@ -24,7 +24,7 @@
 }
 
 .label {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.15em;
   color: var(--text-faint);
