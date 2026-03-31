@@ -1,79 +1,117 @@
 import time
+import json
 import pycom
-from wlan import connect_wifi
-from data_handler import SocketDataHandler
+
 from pycoproc_2 import Pycoproc
 from LIS2HH12 import LIS2HH12
-from machine import RTC
+from mqtt import MQTTClient
+from wifi import Wifi
+from clock import Clock
 
-pycom.heartbeat(False)
 
-SSID = 'coral-ap'
-PASSWORD = 'strongpass123'
-CONFIG = ('192.168.4.2', '255.255.255.0', '192.168.4.1', '192.168.4.1')
-CORAL_IP = '192.168.4.1'
-PORT = 9000
-SENSOR_DELAY = 0.2
+class Config:
+    SSID = 'GDPAP2'
+    PASSWORD = 'geerts0l0'
+    WIFI_CONFIG = 'dhcp'
 
-def connect_wifi_with_indicator(ssid, password, config):
-    # set color to red to indicate that we're not connected to Wi-Fi yet
-    pycom.rgbled(0xff0000)
-    wlan = connect_wifi(ssid, password, config)
-    # set color to green to indicate that we're connected to Wi-Fi
-    pycom.rgbled(0x00ff00)
-    return wlan
+    HOST_IP = '192.168.174.72'
 
-def sync_time():
-    print("Synchronizing time with NTP server...")
-    # put blue to indicate that we're synchronizing time
-    pycom.rgbled(0x0000ff)
-    rtc = RTC()
-    rtc.ntp_sync(CORAL_IP)
-    while not rtc.synced():
-        time.sleep(1)
-    # set back to green to indicate that we're connected to Wi-Fi and time is synchronized
-    pycom.rgbled(0x00ff00)
-    print("Time synchronized:", rtc.now())
-    return rtc
+    MQTT_BROKER = HOST_IP
+    MQTT_PORT = 1883
+    MQTT_TOPIC_SAMPLE = b'sample/acceleration'
 
-def utc_iso(rtc):
-    t = rtc.now()
-    ms = t[6] // 1000
-    return "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ" % (
-        t[0], t[1], t[2],
-        t[3], t[4], t[5],
-        ms
-    )
+    SENSOR_ID = 'pysense'
+    SENSOR_DELAY_S = 0.2
 
-wlan = connect_wifi_with_indicator(SSID, PASSWORD, CONFIG)
+    MQTT_RECONNECT_DELAY_S = 2
 
-rtc = sync_time()
 
-py = Pycoproc()
-acc = LIS2HH12(py)
+class SensorNode:
+    def __init__(self, config):
+        self.config = config
 
-data_handler = SocketDataHandler(CORAL_IP, PORT)
-socket_connected = True
+        self.wifi = Wifi(config.SSID, config.PASSWORD, config.WIFI_CONFIG)
+        self.clock = Clock(config.HOST_IP)
 
-while True:
-    now = utc_iso(rtc)
-    ax, ay, az = acc.acceleration()
-    sent = data_handler.handle({
-        'ts': now,
-        'type': 'acceleration',
-        'data': {'ax': ax, 'ay': ay, 'az': az}
-    })
+        self.client = None
+        self.py = None
+        self.acc = None
 
-    if not sent:
-        if not wlan.isconnected():
-            wlan = connect_wifi_with_indicator(SSID, PASSWORD, CONFIG)
-        elif socket_connected:
-            socket_connected = False
-            pycom.rgbled(0xffa500)
-            print("socket failure")
-    elif not socket_connected:
-        socket_connected = True
-        print("socket reconnected")
-        pycom.rgbled(0x00ff00)
+    def setup(self):
+        pycom.heartbeat(False)
 
-    time.sleep(SENSOR_DELAY)
+        self.wifi.connect()
+        self.clock.sync_time()
+
+        self.py = Pycoproc()
+        self.acc = LIS2HH12(self.py)
+
+        self.connect_mqtt()
+
+    def connect_mqtt(self):
+        self.client = MQTTClient(
+            self.config.SENSOR_ID + "-pub",
+            self.config.MQTT_BROKER,
+            port=self.config.MQTT_PORT,
+            keepalive=60
+        )
+        self.client.connect()
+
+    def disconnect_mqtt(self):
+        if self.client is not None:
+            try:
+                self.client.disconnect()
+            except Exception:
+                pass
+        self.client = None
+
+    def ensure_mqtt_connected(self):
+        if self.client is None:
+            self.connect_mqtt()
+
+    def publish_sample(self):
+        ax, ay, az = self.acc.acceleration()
+
+        sample = {
+            'timestamp': self.clock.now(),
+            'ax': ax,
+            'ay': ay,
+            'az': az
+        }
+
+        payload = json.dumps(sample)
+
+        try:
+            self.ensure_mqtt_connected()
+            self.client.publish(self.config.MQTT_TOPIC_SAMPLE, payload)
+
+        except Exception as e:
+            print("MQTT publish failed:", e)
+            self.disconnect_mqtt()
+            time.sleep(self.config.MQTT_RECONNECT_DELAY_S)
+
+            try:
+                self.ensure_mqtt_connected()
+                self.client.publish(self.config.MQTT_TOPIC_SAMPLE, payload)
+
+            except Exception as e2:
+                print("MQTT retry failed:", e2)
+                self.disconnect_mqtt()
+
+    def sampling_loop(self):
+        while True:
+            self.wifi.ensure_connected()
+            self.publish_sample()
+            time.sleep(self.config.SENSOR_DELAY_S)
+
+    def run(self):
+        self.setup()
+        self.sampling_loop()
+
+
+def main():
+    node = SensorNode(Config)
+    node.run()
+
+
+main()
