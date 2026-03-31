@@ -1,3 +1,15 @@
+/**
+ * Styles for the Home (landing / login) page.
+ *
+ * Layout: full-viewport centred flex container with a decorative background
+ * (grid lines + gradient glow) behind a centred login panel.
+ *
+ * The background elements are position: absolute inside .bg so they don't
+ * affect the layout of .panel.
+ */
+
+/* ── Root & background ── */
+
 .root {
   min-height: 100vh;
   display: flex;
@@ -14,6 +26,7 @@
   z-index: 0;
 }
 
+/** Subtle grid of fine lines rendered via CSS gradients. */
 .grid {
   position: absolute;
   inset: 0;
@@ -24,6 +37,7 @@
   opacity: 0.4;
 }
 
+/** Radial gradient glow anchored to the bottom-centre of the viewport. */
 .glow {
   position: absolute;
   bottom: -20%;
@@ -39,6 +53,9 @@
   pointer-events: none;
 }
 
+
+/* ── Login panel ── */
+
 .panel {
   position: relative;
   z-index: 1;
@@ -51,6 +68,9 @@
     0 0 60px rgba(0, 0, 0, 0.6),
     0 0 0 1px rgba(255, 107, 26, 0.06) inset;
 }
+
+
+/* ── Logo ── */
 
 .logo {
   display: flex;
@@ -76,11 +96,14 @@
 }
 
 .logoSub {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.3em;
   color: var(--text-faint);
 }
+
+
+/* ── Hero text ── */
 
 .hero {
   margin-bottom: 24px;
@@ -102,6 +125,9 @@
   line-height: 1.6;
   color: var(--text-dim);
 }
+
+
+/* ── Auth buttons ── */
 
 .actions {
   display: flex;
@@ -149,6 +175,9 @@
   transform: scale(0.99);
 }
 
+
+/* ── Info box ── */
+
 .infoBox {
   margin-top: 20px;
   font-size: 12px;
@@ -159,6 +188,9 @@
   line-height: 1.6;
 }
 
+
+/* ── Error message ── */
+
 .error {
   font-size: 12px;
   color: var(--red);
@@ -168,22 +200,32 @@
   margin-bottom: 16px;
 }
 
+
+/* ── Loading state ── */
+
+/** Shown while Auth0 resolves the session on page load. */
 .loading {
   text-align: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
   letter-spacing: 0.2em;
   color: var(--text-faint);
 }
 
+
+/* ── Footer ── */
+
 .footer {
   margin-top: 24px;
   text-align: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   color: var(--text-faint);
   letter-spacing: 0.1em;
 }
+
+
+/* ── Responsive ── */
 
 @media (max-width: 640px) {
   .panel {

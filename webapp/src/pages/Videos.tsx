@@ -5,7 +5,7 @@ import { Trash2, Play } from 'lucide-react';
 import { fetchVideos, deleteVideo } from '../lib/api';
 import { useApiClient } from '../hooks/useApiClient';
 import { useAsync } from '../hooks/useAsync';
-import { TRIGGER_META } from '../components/ui/TriggerBadge';
+import { TRIGGER_META } from '../components/ui/triggerMeta';
 import { LoadingScreen, EmptyState } from '../components/ui/LoadingScreen';
 import type { Video, Trigger } from '../types/videoTypes';
 import styles from './Videos.module.css';

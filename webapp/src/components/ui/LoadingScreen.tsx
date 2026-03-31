@@ -1,5 +1,7 @@
 import React from 'react';
 
+import styles from './LoadingScreen.module.css';
+
 
 // ── LoadingScreen ─────────────────────────────────────────────────────────────
 
@@ -14,16 +16,7 @@ interface LoadingScreenProps {
  */
 export function LoadingScreen({ message = 'LOADING…' }: LoadingScreenProps) {
   return (
-    <div
-      style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: '12px',
-        color: 'var(--text-faint)',
-        letterSpacing: '0.2em',
-        padding: '60px',
-        textAlign: 'center',
-      }}
-    >
+    <div className={styles.loading}>
       {message}
     </div>
   );
@@ -49,18 +42,9 @@ interface EmptyStateProps {
  */
 export function EmptyState({ icon, title, sub, action }: EmptyStateProps) {
   return (
-    <div
-      style={{
-        textAlign: 'center',
-        padding: '80px 20px',
-        fontFamily: 'var(--font-display)',
-        fontSize: '14px',
-        letterSpacing: '0.15em',
-        color: 'var(--text-faint)',
-      }}
-    >
+    <div className={styles.empty}>
       {icon && (
-        <div style={{ marginBottom: '16px', opacity: 0.3 }}>
+        <div className={styles.emptyIcon}>
           {icon}
         </div>
       )}
@@ -68,21 +52,13 @@ export function EmptyState({ icon, title, sub, action }: EmptyStateProps) {
       <div>{title}</div>
 
       {sub && (
-        <div
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: '13px',
-            color: 'var(--text-faint)',
-            marginTop: '6px',
-            letterSpacing: 0,
-          }}
-        >
+        <div className={styles.emptySub}>
           {sub}
         </div>
       )}
 
       {action && (
-        <div style={{ marginTop: '16px' }}>
+        <div className={styles.emptyAction}>
           {action}
         </div>
       )}
