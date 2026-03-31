@@ -1,109 +1,143 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft,
-  AlertTriangle,
-  Mic,
-  Clock,
-  Camera,
-  Cpu,
-  Copy,
-  Check,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowLeft, Clock, Cpu, Copy, Check } from 'lucide-react';
 
 import { fetchDevices, fetchVideos } from '../lib/api';
+import { useApiClient } from '../hooks/useApiClient';
+import { useAsync } from '../hooks/useAsync';
+import { StatCard } from '../components/ui/StatCard';
+import { RecordingsTable } from '../components/ui/RecordingsTable';
+import { LoadingScreen } from '../components/ui/LoadingScreen';
 import type { Device } from '../types/deviceTypes';
-import type { Video, Trigger } from '../types/videoTypes';
+import type { Video } from '../types/videoTypes';
 import styles from './DeviceDashboard.module.css';
 
 
-// ── Trigger badge (same pattern as Dashboard) ────────────────────────────────
+// ── Constants ─────────────────────────────────────────────────────────────────
 
-interface TriggerMeta { icon: LucideIcon; label: string; color: string; }
-const TRIGGER_META: Record<Trigger, TriggerMeta> = {
-  crash: { icon: AlertTriangle, label: 'CRASH DETECTED', color: 'var(--red)' },
-  voice: { icon: Mic,           label: 'VOICE TRIGGER',  color: 'var(--yellow)' },
-};
+/** Number of recent recordings shown in the preview table. */
+const RECENT_LIMIT = 5;
 
-function TriggerBadge({ trigger }: { trigger: Trigger }) {
-  const { icon: Icon, label, color } = TRIGGER_META[trigger];
-  return (
-    <span className={styles.badge} style={{ '--c': color } as React.CSSProperties}>
-      <Icon size={10} />{label}
-    </span>
-  );
+/**
+ * Upper bound for the video fetch used on this page.
+ * In a real API this would be filtered server-side by device_id instead.
+ */
+const VIDEO_FETCH_LIMIT = 1000;
+
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/**
+ * Finds a device by id in the given list.
+ * Returns null when no match is found, rather than throwing.
+ */
+function findDevice(devices: Device[], id: string | undefined): Device | null {
+  return devices.find(d => d.device_id === id) ?? null;
 }
 
-// ── Component ────────────────────────────────────────────────────────────────
 
-export default function DeviceDashboard() {
-  const { deviceId } = useParams<{ deviceId: string }>();
-  const navigate = useNavigate();
+// ── ApiKeyChip ────────────────────────────────────────────────────────────────
 
-  const [device, setDevice] = useState<Device | null>(null);
-  const [videos, setVideos] = useState<Video[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [copiedKey, setCopiedKey] = useState(false);
+interface ApiKeyChipProps {
+  apiKey: string;
+}
 
-  useEffect(() => {
-    Promise.all([fetchDevices(), fetchVideos(0, 1000)])
-      .then(([devs, vidData]) => {
-        const dev = devs.find(d => d.device_id === deviceId) ?? null;
-        setDevice(dev);
-        // In a real API you'd filter server-side; here we do it client-side on
-        // the device_id field. Mock videos don't have device_id so we show all.
-        // When the real API returns device_id on videos, swap this filter in:
-        // setVideos(vidData.videos.filter(v => v.device_id === deviceId));
-        setVideos(vidData.videos);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [deviceId]);
+/**
+ * Compact chip that displays an API key with a copy-to-clipboard button.
+ * Manages its own copied state — the icon switches to a checkmark for 2 seconds.
+ * Used in the page header so it doesn't clutter the parent component's state.
+ */
+function ApiKeyChip({ apiKey }: ApiKeyChipProps) {
+  const [copied, setCopied] = useState(false);
 
-  function copyKey() {
-    if (!device) {
-      return
-    };
-    navigator.clipboard.writeText(device.x_api_key).then(() => {
-      setCopiedKey(true);
-      setTimeout(() => setCopiedKey(false), 2000);
+  function handleCopy() {
+    navigator.clipboard.writeText(apiKey).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     });
   }
 
-  if (loading) {
-    return (
-      <div className={styles.loading}>LOADING…</div>
-    );
-  }
+  return (
+    <div className={styles.apiKeyChip}>
+      <span className={styles.apiKeyLabel}>API KEY</span>
 
-  if (!device) return (
-    <div className={styles.loading}>
-      Device not found.{' '}
-      <button className={styles.backLink} onClick={() => navigate('/devices')}>
-        ← Back to devices
+      <code className={styles.apiKeyVal}>{apiKey}</code>
+
+      <button className={styles.copyBtn} onClick={handleCopy} title="Copy API key">
+        {copied
+          ? <Check size={12} />
+          : <Copy size={12} />
+        }
       </button>
     </div>
   );
+}
 
-  const crashCount = videos.filter(v => v.trigger === 'crash').length;
-  const voiceCount = videos.filter(v => v.trigger === 'voice').length;
-  const latest = videos.slice(0, 5);
+
+// ── Page ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Device dashboard page — shows stats and recent recordings for a single device.
+ *
+ * Fetches both the device list and all videos in parallel.
+ * The device is looked up client-side from the list by the :deviceId URL param.
+ *
+ * NOTE: Mock videos don't carry a device_id field, so all videos are shown.
+ * When the real API returns device_id on videos, replace the client-side
+ * approach with a server-side filter: fetchVideos(client, 0, limit, { deviceId }).
+ */
+export default function DeviceDashboard() {
+  const { deviceId } = useParams<{ deviceId: string }>();
+  const navigate     = useNavigate();
+  const client       = useApiClient();
+
+  const { data, loading } = useAsync(
+    () => Promise.all([
+      fetchDevices(client),
+      fetchVideos(client, 0, VIDEO_FETCH_LIMIT),
+    ]),
+    [deviceId],
+  );
+
+  if (loading) {
+    return (
+      <LoadingScreen />
+    );
+  }
+
+  const [devices, videoData] = data ?? [[], { videos: [], total: 0 }];
+  const device = findDevice(devices, deviceId);
+
+  if (!device) {
+    return (
+      <LoadingScreen message="Device not found." />
+    );
+  }
+
+  // TODO: filter server-side once the API exposes device_id on Video.
+  const videos: Video[]  = videoData.videos;
+  const crashCount       = videos.filter(v => v.trigger === 'crash').length;
+  const voiceCount       = videos.filter(v => v.trigger === 'voice').length;
 
   return (
     <div className={styles.root}>
 
       {/* BACK */}
       <button className={styles.back} onClick={() => navigate('/devices')}>
-        <ArrowLeft size={13} /> DEVICES
+        <ArrowLeft size={13} />
+        DEVICES
       </button>
 
       {/* HEADER */}
       <div className={styles.header}>
         <div className={styles.headerLeft}>
-          <div className={styles.deviceIcon}><Cpu size={20} /></div>
+          <div className={styles.deviceIcon}>
+            <Cpu size={20} />
+          </div>
+
           <div>
             <h1 className={styles.title}>{device.name}</h1>
+
             <div className={styles.idRow}>
               <span className={styles.idLabel}>ID</span>
               <code className={styles.idCode}>{device.device_id}</code>
@@ -111,29 +145,14 @@ export default function DeviceDashboard() {
           </div>
         </div>
 
-        <div className={styles.apiKeyChip}>
-          <span className={styles.apiKeyLabel}>API KEY</span>
-          <code className={styles.apiKeyVal}>{device.x_api_key}</code>
-          <button className={styles.copyBtn} onClick={copyKey} title="Copy API key">
-            {copiedKey ? <Check size={12} /> : <Copy size={12} />}
-          </button>
-        </div>
+        <ApiKeyChip apiKey={device.x_api_key} />
       </div>
 
       {/* STATS */}
       <div className={styles.stats}>
-        <div className={styles.statCard}>
-          <div className={styles.statValue}>{videos.length}</div>
-          <div className={styles.statLabel}>TOTAL RECORDINGS</div>
-        </div>
-        <div className={styles.statCard}>
-          <div className={styles.statValue} style={{ color: 'var(--red)' }}>{crashCount}</div>
-          <div className={styles.statLabel}>CRASH DETECTED</div>
-        </div>
-        <div className={styles.statCard}>
-          <div className={styles.statValue} style={{ color: 'var(--yellow)' }}>{voiceCount}</div>
-          <div className={styles.statLabel}>VOICE TRIGGERED</div>
-        </div>
+        <StatCard label="TOTAL RECORDINGS" value={videos.length} />
+        <StatCard label="CRASH DETECTED"   value={crashCount} valueColor="var(--red)" />
+        <StatCard label="VOICE TRIGGERED"  value={voiceCount} valueColor="var(--yellow)" />
       </div>
 
       {/* RECENT RECORDINGS */}
@@ -143,65 +162,20 @@ export default function DeviceDashboard() {
           RECENT RECORDINGS
         </h2>
 
-        {latest.length === 0 ? (
-          <div className={styles.empty}>No recordings for this device yet.</div>
+        {videos.length === 0 ? (
+          <div className={styles.empty}>
+            No recordings for this device yet.
+          </div>
         ) : (
-          <>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>TRIGGER</th>
-                  <th>DATE / TIME</th>
-                  <th>SPEED</th>
-                  <th>FILE</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {latest.map(v => (
-                  <tr
-                    key={v.video_id}
-                    className={styles.row}
-                    onClick={() => navigate(`/videos/${v.video_id}`)}
-                  >
-                    <td><TriggerBadge trigger={v.trigger} /></td>
-
-                    <td className={styles.mono}>
-                      {new Date(v.recorded_at).toLocaleString()}
-                    </td>
-
-                    <td className={styles.mono}>
-                      {v.speed_kmh != null
-                        ? `${Math.round(v.speed_kmh)} km/h`
-                        : <span className={styles.faint}>—</span>}
-                    </td>
-
-                    <td className={`${styles.mono} ${styles.filename}`}>
-                      {v.filename}
-                    </td>
-
-                    <td>
-                      <button className={styles.viewBtn}>
-                        <span>VIEW</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {videos.length > 5 && (
-              <button
-                className={styles.allBtn}
-                onClick={() => navigate('/videos')}
-              >
-                <Camera size={13} />
-                <span>VIEW ALL {videos.length} RECORDINGS</span>
-              </button>
-            )}
-          </>
+          <RecordingsTable
+            videos={videos}
+            limit={RECENT_LIMIT}
+            total={videos.length}
+            onViewAll={() => navigate('/videos')}
+          />
         )}
       </div>
+
     </div>
   );
 }

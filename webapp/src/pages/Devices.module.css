@@ -1,13 +1,4 @@
-.root { max-width: 1100px; }
-
-.loading {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-faint);
-  letter-spacing: 0.2em;
-  padding: 60px;
-  text-align: center;
-}
+.root { max-width: min(1100px, 95%); }
 
 /* ── Header ── */
 .header {
@@ -19,7 +10,7 @@
 
 .title {
   font-family: var(--font-display);
-  font-size: 32px;
+  font-size: clamp(24px, 3vw, 32px);
   font-weight: 700;
   letter-spacing: 0.1em;
   line-height: 1;
@@ -82,16 +73,13 @@
   text-align: center;
 }
 
-.emptyIcon {
-  opacity: 0.3;
-}
-
+.emptyIcon { opacity: 0.3; }
 .empty p { margin: 0; }
 
 /* ── Grid ── */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -107,9 +95,7 @@
   transition: border-color 0.15s;
 }
 
-.card:hover {
-  border-color: var(--border-bright);
-}
+.card:hover { border-color: var(--border-bright); }
 
 .cardHeader {
   display: flex;
@@ -263,7 +249,7 @@
 
 .copyBtn:hover { color: var(--text); }
 
-/* ── Device ID row ── */
+/* ── Device ID ── */
 .devId {
   display: flex;
   align-items: center;
@@ -325,14 +311,9 @@
   text-align: center;
 }
 
-.deleteOverlay strong {
-  color: var(--text-h);
-}
+.deleteOverlay strong { color: var(--text-h); }
 
-.deleteActions {
-  display: flex;
-  gap: 8px;
-}
+.deleteActions { display: flex; gap: 8px; }
 
 .deleteConfirm {
   background: var(--red);
@@ -370,8 +351,7 @@
   background: var(--bg-1);
   border: 1px solid var(--border-bright);
   padding: 28px;
-  width: 420px;
-  max-width: 90vw;
+  width: min(420px, 90vw);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(157, 92, 255, 0.1) inset;
 }
 
@@ -418,10 +398,7 @@
 
 .modalInput:focus { border-color: var(--accent); }
 
-.modalFooter {
-  display: flex;
-  gap: 8px;
-}
+.modalFooter { display: flex; gap: 8px; }
 
 .modalSubmit {
   flex: 1;
