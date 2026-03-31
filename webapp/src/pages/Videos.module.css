@@ -1,4 +1,4 @@
-.root { max-width: 1200px; }
+.root { max-width: min(1200px, 95%); }
 
 .loading {
   font-family: var(--font-mono);
@@ -18,7 +18,7 @@
 
 .title {
   font-family: var(--font-display);
-  font-size: 32px;
+  font-size: clamp(24px, 3vw, 32px);
   font-weight: 700;
   letter-spacing: 0.1em;
   line-height: 1;
@@ -29,21 +29,6 @@
   margin-top: 6px;
   font-size: 13px;
 }
-
-.uploadBtn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--accent);
-  color: #fff;
-  padding: 10px 18px;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  transition: background 0.15s;
-  margin-top: 4px;
-}
-
-.uploadBtn:hover { background: var(--accent-dim); }
 
 .filters {
   display: flex;
@@ -67,36 +52,13 @@
 
 .filterActive {
   color: var(--accent);
-  border-color: rgba(255,107,26,0.4);
+  border-color: rgba(255, 107, 26, 0.4);
   background: var(--accent-glow);
-}
-
-.empty {
-  text-align: center;
-  padding: 80px 20px;
-  font-family: var(--font-display);
-  font-size: 14px;
-  letter-spacing: 0.15em;
-  color: var(--text-faint);
-}
-
-.emptyIcon {
-  font-size: 40px;
-  margin-bottom: 16px;
-  opacity: 0.3;
-}
-
-.emptySub {
-  font-family: var(--font-body);
-  font-size: 13px;
-  color: var(--text-faint);
-  margin-top: 6px;
-  letter-spacing: 0;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -172,13 +134,11 @@
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-dim);
-  background: rgba(0,0,0,0.6);
+  background: rgba(0, 0, 0, 0.6);
   padding: 2px 6px;
 }
 
-.cardBody {
-  padding: 14px 16px;
-}
+.cardBody { padding: 14px 16px; }
 
 .filename {
   font-family: var(--font-mono);
@@ -202,28 +162,11 @@
   color: var(--text-dim);
 }
 
-.location {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-faint);
-  margin-top: 4px;
-}
-
-.speed {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-faint);
-  margin-top: 4px;
-}
-
 .deleteBtn {
   position: absolute;
   top: 8px;
   right: 8px;
-  background: rgba(0,0,0,0.5);
+  background: rgba(0, 0, 0, 0.5);
   color: var(--text-dim);
   padding: 5px;
   border: 1px solid var(--border);
@@ -239,6 +182,6 @@
 
 .deleteBtn:hover {
   color: var(--red);
-  border-color: rgba(232,64,64,0.4);
-  background: rgba(232,64,64,0.1);
+  border-color: rgba(232, 64, 64, 0.4);
+  background: rgba(232, 64, 64, 0.1);
 }
