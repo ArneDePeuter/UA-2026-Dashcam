@@ -19,7 +19,7 @@
 .empty {
   text-align: center;
   padding: 80px 20px;
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 14px;
   letter-spacing: 0.15em;
   color: var(--text-faint);
@@ -31,7 +31,7 @@
 }
 
 .emptySub {
-  font-family: var(--font-body);
+  font-family: var(--font-body), sans-serif;
   font-size: 13px;
   color: var(--text-faint);
   margin-top: 6px;

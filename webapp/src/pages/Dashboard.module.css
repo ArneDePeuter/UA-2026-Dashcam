@@ -1,3 +1,16 @@
+/**
+ * Styles for the Dashboard page.
+ *
+ * Structure:
+ *   .root        — page container, max-width constrained
+ *   .header      — page title + recordings-stored chip
+ *   .stats       — responsive grid of StatCard components
+ *   .section     — recent recordings section wrapper
+ *   .sectionTitle — section heading with icon
+ *   .empty       — dashed-border placeholder when no recordings exist
+ *   .mono        — monospace utility class
+ */
+
 .root { max-width: min(1100px, 95%); }
 
 .loading {
@@ -17,7 +30,7 @@
 }
 
 .title {
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: clamp(24px, 3vw, 32px);
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -57,7 +70,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.12em;

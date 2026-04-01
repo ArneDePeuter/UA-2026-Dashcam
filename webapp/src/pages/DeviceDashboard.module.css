@@ -1,3 +1,18 @@
+/**
+ * Styles for the DeviceDashboard page.
+ *
+ * Structure:
+ *   .root         — page container, max-width constrained
+ *   .back         — breadcrumb back button
+ *   .header       — device icon + name/id + API key chip row
+ *   .deviceIcon   — square accent-tinted icon container
+ *   .apiKeyChip   — inline chip showing the API key with copy button
+ *   .stats        — responsive grid of StatCard components
+ *   .section      — recent recordings section with card background
+ *   .sectionTitle — section heading with icon
+ *   .empty        — placeholder text when no recordings exist
+ */
+
 .root { max-width: min(1100px, 95%); }
 
 /* ── Back button ── */
@@ -46,7 +61,7 @@
 }
 
 .title {
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: clamp(20px, 2.5vw, 28px);
   font-weight: 700;
   letter-spacing: 0.05em;
