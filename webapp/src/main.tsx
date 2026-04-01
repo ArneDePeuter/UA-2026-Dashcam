@@ -1,11 +1,16 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { Auth0Provider } from "@auth0/auth0-react";
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Auth0Provider } from '@auth0/auth0-react';
 
-import './index.css'
-import App from './App.tsx'
+import './index.css';
+import App from './App';
 
 
+/**
+ * Application entry point.
+ * Auth0Provider wraps the entire tree so every component can call useAuth0().
+ * All Auth0 config is read from environment variables defined in .env.
+ */
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Auth0Provider
@@ -20,4 +25,4 @@ createRoot(document.getElementById('root')!).render(
       <App />
     </Auth0Provider>
   </StrictMode>,
-)
+);
