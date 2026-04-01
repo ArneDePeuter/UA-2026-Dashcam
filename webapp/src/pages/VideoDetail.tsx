@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, MapPin, Gauge, Activity, Clock, Trash2, ExternalLink,
+  Pencil, Check, X,
 } from 'lucide-react';
 
-import { fetchVideo, deleteVideo } from '../lib/api';
+import { fetchVideo, deleteVideo, updateVideo } from '../lib/api';
 import { useApiClient } from '../hooks/useApiClient';
 import { useAsync } from '../hooks/useAsync';
 import { TRIGGER_META } from '../components/ui/triggerMeta';
@@ -15,43 +16,21 @@ import styles from './VideoDetail.module.css';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-/**
- * Computes the 3-axis acceleration magnitude (in g).
- * Returns null if any axis value is missing.
- */
 function calcAccelMagnitude(v: Video): number | null {
   if (v.accel_x == null || v.accel_y == null || v.accel_z == null) {
     return null;
   }
-
   return Math.sqrt(v.accel_x ** 2 + v.accel_y ** 2 + v.accel_z ** 2);
 }
 
-/**
- * Maps an acceleration magnitude to a human-readable severity label.
- * Thresholds: < 1.5 g = LOW, < 3 g = MODERATE, ≥ 3 g = HIGH.
- */
 function severityLabel(g: number): string {
-  if (g < 1.5) {
-    return 'LOW';
-  }
-
-  if (g < 3) {
-    return 'MODERATE';
-  }
-
+  if (g < 1.5) return 'LOW';
+  if (g < 3)   return 'MODERATE';
   return 'HIGH';
 }
 
-/**
- * Formats an acceleration axis value for display (e.g. "-2.400 g").
- * Returns null when the value is null so DataRow can render "—".
- */
 function formatAccel(val: number | null): string | null {
-  if (val == null) {
-    return null;
-  }
-
+  if (val == null) return null;
   return `${val.toFixed(3)} g`;
 }
 
@@ -61,21 +40,13 @@ function formatAccel(val: number | null): string | null {
 interface DataRowProps {
   label: string;
   value?: string | null;
-  /** When true, renders the value in monospace font. Defaults to true. */
   mono?: boolean;
 }
 
-/**
- * A single labelled data row inside a sensor panel.
- * Renders "—" when value is null or undefined.
- */
 function DataRow({ label, value, mono = true }: DataRowProps) {
   return (
     <div className={styles.dataRow}>
-      <span className={styles.dataLabel}>
-        {label}
-      </span>
-
+      <span className={styles.dataLabel}>{label}</span>
       <span className={`${styles.dataValue} ${mono ? styles.mono : ''}`}>
         {value ?? '—'}
       </span>
@@ -83,17 +54,12 @@ function DataRow({ label, value, mono = true }: DataRowProps) {
   );
 }
 
-
 interface PanelProps {
   icon: React.ReactNode;
   title: string;
   children: React.ReactNode;
 }
 
-/**
- * Labelled info panel with a top title row containing an icon and a heading.
- * Used to group related sensor data rows in the right column.
- */
 function Panel({ icon, title, children }: PanelProps) {
   return (
     <div className={styles.panel}>
@@ -101,7 +67,6 @@ function Panel({ icon, title, children }: PanelProps) {
         {icon}
         {title}
       </div>
-
       {children}
     </div>
   );
@@ -110,41 +75,92 @@ function Panel({ icon, title, children }: PanelProps) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-/**
- * Video detail page — shows the video player alongside all sensor metadata.
- * Sensor data is grouped into panels: event data, location, motion, severity.
- * The delete button permanently removes the recording and returns to /videos.
- */
 export default function VideoDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const client   = useApiClient();
+  const client = useApiClient();
+
+  const [reload, setReload] = useState(0);
 
   const { data: video, loading } = useAsync(
     () => (id ? fetchVideo(client, id) : Promise.reject(new Error('No id'))),
-    [id],
+    [id, reload],
   );
 
-  /** Deletes the current recording after confirmation and navigates back. */
+  // ── Filename editing ────────────────────────────────────────────────────────
+  const [editingFilename, setEditingFilename] = useState(false);
+  const [filenameDraft, setFilenameDraft] = useState('');
+
+  function startEditFilename() {
+    setFilenameDraft(video?.filename ?? '');
+    setEditingFilename(true);
+  }
+
+  function cancelEditFilename() {
+    setEditingFilename(false);
+  }
+
+  async function confirmEditFilename() {
+    if (!id) {
+      return;
+    }
+    await updateVideo(client, id, { filename: filenameDraft.trim() });
+    setEditingFilename(false);
+    setReload(n => n + 1);
+  }
+
+  function handleTitleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Enter') {
+      confirmEditFilename();
+    }
+    if (e.key === 'Escape') {
+      cancelEditFilename();
+    }
+  }
+
+  // ── Notes editing ────────────────────────────────────────────────────────
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notesDraft, setNotesDraft]   = useState('');
+
+  function startEditNotes() {
+    setNotesDraft(video?.notes ?? '');
+    setEditingNotes(true);
+  }
+
+  function cancelEditNotes() { setEditingNotes(false); }
+
+  async function confirmEditNotes() {
+    if (!id) {
+      return;
+    }
+    await updateVideo(client, id, { notes: notesDraft.trim() || null });
+    setEditingNotes(false);
+    setReload(n => n + 1);
+  }
+
+  function handleNotesKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') {
+      cancelEditNotes();
+    }
+    if (e.key === 'Enter' && e.ctrlKey) {
+      confirmEditNotes();
+    }
+  }
+
+  // ── Delete ───────────────────────────────────────────────────────────────
   async function handleDelete() {
     if (!id || !confirm('Permanently delete this recording?')) {
       return;
     }
-
     await deleteVideo(client, id);
     navigate('/videos');
   }
 
   if (loading) {
-    return (
-      <LoadingScreen />
-    );
+    return <LoadingScreen/>;
   }
-
   if (!video) {
-    return (
-      <LoadingScreen message="Recording not found." />
-    );
+    return <LoadingScreen message="Recording not found."/>;
   }
 
   const { icon: Icon, label, color } = TRIGGER_META[video.trigger];
@@ -174,8 +190,49 @@ export default function VideoDetail() {
         </button>
       </div>
 
-      {/* HEADER */}
-      <h1 className={styles.filename}>{video.filename}</h1>
+      {/* HEADER — editable filename */}
+      <div className={styles.headerRow}>
+        {editingFilename ? (
+          <div className={styles.filenameEditRow}>
+            <input
+              className={styles.filenameInput}
+              value={filenameDraft}
+              onChange={e => setFilenameDraft(e.target.value)}
+              onKeyDown={handleTitleKeyDown}
+              placeholder={video.filename}
+              autoFocus
+            />
+            <button
+              className={styles.editIconBtn}
+              onClick={confirmEditFilename}
+              title="Save"
+            >
+              <Check size={14} />
+            </button>
+            <button
+              className={styles.editIconBtn}
+              onClick={cancelEditFilename}
+              title="Cancel"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ) : (
+          <div className={styles.filenameRow}>
+            <h1 className={styles.filename}>
+              {video.filename}
+            </h1>
+            <button
+              className={styles.editIconBtn}
+              onClick={startEditFilename}
+              title="Edit title"
+            >
+              <Pencil size={13} />
+            </button>
+          </div>
+        )}
+      </div>
+
       <p className={styles.recorded}>
         Recorded {new Date(video.recorded_at).toLocaleString()} ·{' '}
         Uploaded {new Date(video.created_at).toLocaleString()}
@@ -213,12 +270,55 @@ export default function VideoDetail() {
             </a>
           )}
 
-          {video.notes && (
-            <div className={styles.notes}>
-              <div className={styles.notesLabel}>NOTES</div>
-              <div className={styles.notesText}>{video.notes}</div>
+          {/* NOTES — editable */}
+          <div className={styles.notes}>
+            <div className={styles.notesHeader}>
+              <span className={styles.notesLabel}>NOTES</span>
+              {!editingNotes && (
+                <button
+                  className={styles.editIconBtn}
+                  onClick={startEditNotes}
+                  title="Edit notes"
+                >
+                  <Pencil size={11} />
+                </button>
+              )}
             </div>
-          )}
+
+            {editingNotes ? (
+              <div className={styles.notesEditArea}>
+                <textarea
+                  className={styles.notesTextarea}
+                  value={notesDraft}
+                  onChange={e => setNotesDraft(e.target.value)}
+                  onKeyDown={handleNotesKeyDown}
+                  placeholder="Add a note..."
+                  rows={4}
+                  autoFocus
+                />
+                <div className={styles.notesEditActions}>
+                  <button
+                    className={styles.notesConfirmBtn}
+                    onClick={confirmEditNotes}
+                  >
+                    <Check size={12} />
+                    SAVE
+                  </button>
+                  <button
+                    className={styles.notesCancelBtn}
+                    onClick={cancelEditNotes}
+                  >
+                    <X size={12} />
+                    CANCEL
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className={styles.notesText}>
+                {video.notes ?? <span className={styles.notesEmpty}>No notes...</span>}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* SENSOR DATA COLUMN */}

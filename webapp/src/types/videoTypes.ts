@@ -18,6 +18,11 @@ export interface Video {
     stream_url: string | null;
 }
 
+export interface VideoUpdatePayload {
+    filename?: string | null;
+    notes?: string | null;
+}
+
 export interface VideoListResponse {
     videos: Video[];
     total: number;
