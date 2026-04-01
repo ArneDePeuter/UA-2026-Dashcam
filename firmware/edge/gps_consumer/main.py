@@ -16,6 +16,7 @@ class Config:
 
     gps_topic: str = "sample/gps"
     crash_topic: str = "events/crash"
+    api_key_topic: str = "config/api_key"
 
     pre_window_ms: int = 3000
     post_window_ms: int = 2000
@@ -23,6 +24,8 @@ class Config:
 
     reconnect_delay_s: float = 2.0
     http_timeout_s: float = 10.0
+
+    x_api_key: str | None = None
 
 
 @dataclass
@@ -89,8 +92,9 @@ class GPSCrashBufferService:
 
         async with Client(self.config.mqtt_host, self.config.mqtt_port) as client:
             await client.subscribe(self.config.gps_topic)
-            await client.subscribe(self.config.crash_topic)
-            print(f"Subscribed to {self.config.gps_topic} and {self.config.crash_topic}")
+            await client.subscribe(self.config.crash_topic, qos=2)
+            await client.subscribe(self.config.api_key_topic, qos=1)
+            print(f"Subscribed to {self.config.gps_topic}, {self.config.crash_topic} and {self.config.api_key_topic}")
 
             async for message in client.messages:
                 try:
@@ -105,6 +109,18 @@ class GPSCrashBufferService:
                     await self.handle_gps(payload)
                 elif topic == self.config.crash_topic:
                     await self.handle_crash(payload)
+                elif topic == self.config.api_key_topic:
+                    self.handle_api_key(payload)
+
+    def handle_api_key(self, payload: dict[str, Any]) -> None:
+        api_key = payload.get("x-api-key")
+
+        if api_key is None:
+            print("Received invalid API key payload:", payload)
+            return
+
+        self.config.x_api_key = str(api_key)
+        print("Updated API key from config:", self.config.x_api_key)
 
     async def handle_gps(self, payload: dict[str, Any]) -> None:
         ts = payload.get("timestamp")
@@ -166,6 +182,8 @@ async def main() -> None:
         pre_window_ms=int(os.getenv("PRE_WINDOW_MS", 5000)),
         post_window_ms=int(os.getenv("POST_WINDOW_MS", 5000)),
         retention_margin_ms=int(os.getenv("RETENTION_MARGIN_MS", 5000)),
+        api_key_topic=os.getenv("API_KEY_TOPIC", "config/api_key"),
+        x_api_key=os.getenv("X_API_KEY", None),
     )
 
     service = GPSCrashBufferService(config)

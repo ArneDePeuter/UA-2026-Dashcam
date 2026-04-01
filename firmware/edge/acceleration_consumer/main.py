@@ -17,6 +17,7 @@ class Config:
 
     acceleration_topic: str = "sample/acceleration"
     crash_topic: str = "events/crash"
+    api_key_topic: str = "config/api_key"
 
     pre_window_ms: int = 3000
     post_window_ms: int = 2000
@@ -28,6 +29,7 @@ class Config:
 
     reconnect_delay_s: float = 2.0
 
+    x_api_key: str | None = None
 
 @dataclass
 class CrashEvent:
@@ -98,11 +100,9 @@ class AccelerationCrashBufferService:
 
         async with Client(self.config.mqtt_host, self.config.mqtt_port) as client:
             await client.subscribe(self.config.acceleration_topic)
-            await client.subscribe(self.config.crash_topic)
-            print(
-                f"Subscribed to {self.config.acceleration_topic} "
-                f"and {self.config.crash_topic}"
-            )
+            await client.subscribe(self.config.crash_topic, qos=2)
+            await client.subscribe(self.config.api_key_topic, qos=1)
+            print(f"Subscribed to {self.config.acceleration_topic}, {self.config.crash_topic}, and {self.config.api_key_topic}")
 
             async for message in client.messages:
                 try:
@@ -117,6 +117,18 @@ class AccelerationCrashBufferService:
                     await self.handle_acceleration(client, payload)
                 elif topic == self.config.crash_topic:
                     await self.handle_crash(payload)
+                elif topic == self.config.api_key_topic:
+                    self.handle_api_key(payload)
+
+    def handle_api_key(self, payload: dict[str, Any]) -> None:
+        api_key = payload.get("x-api-key")
+
+        if api_key is None:
+            print("Ignoring invalid API key message:", payload)
+            return
+
+        self.config.x_api_key = str(api_key)
+        print("Updated API key from config topic")
 
     @staticmethod
     def magnitude_g(ax: float, ay: float, az: float) -> float:
@@ -146,7 +158,7 @@ class AccelerationCrashBufferService:
             "reason": "acceleration threshold exceeded",
         }
 
-        await client.publish(self.config.crash_topic, json.dumps(event).encode("utf-8"))
+        await client.publish(self.config.crash_topic, json.dumps(event).encode("utf-8"), qos=1)
 
     async def handle_acceleration(self, client: Client, payload: dict[str, Any]) -> None:
         ts = payload.get("timestamp")
@@ -234,12 +246,14 @@ async def main() -> None:
         mqtt_port=int(os.getenv("MQTT_PORT", 1883)),
         acceleration_topic=os.getenv("ACCELERATION_TOPIC", "sample/acceleration"),
         crash_topic=os.getenv("CRASH_TOPIC", "events/crash"),
+        api_key_topic=os.getenv("API_KEY_TOPIC", "config/api_key"),
         pre_window_ms=int(os.getenv("PRE_WINDOW_MS", 5000)),
         post_window_ms=int(os.getenv("POST_WINDOW_MS", 5000)),
         retention_margin_ms=int(os.getenv("RETENTION_MARGIN_MS", 5000)),
         crash_threshold_g=float(os.getenv("CRASH_THRESHOLD_G", 2.5)),
         crash_cooldown_ms=int(os.getenv("CRASH_COOLDOWN_MS", 3000)),
         crash_source_id=os.getenv("CRASH_SOURCE_ID", "acceleration-consumer"),
+        x_api_key=os.getenv("X_API_KEY", None),
     )
 
     service = AccelerationCrashBufferService(config)
