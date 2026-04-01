@@ -113,12 +113,6 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-
-        {/* Catch-all: redirect unknown paths to dashboard */}
-        <Route
-          path="*"
-          element={<Navigate to="/dashboard" replace />}
-        />
       </Routes>
     </BrowserRouter>
   );

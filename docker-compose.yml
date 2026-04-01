@@ -22,7 +22,7 @@ services:
     container_name: webapp
     labels:
       - traefik.enable=true
-      - traefik.http.routers.webapp.rule=Host(`localhost`) || Host(`dashcam.prisoneer.org`)
+      - traefik.http.routers.webapp.rule=(Host(`localhost`) || Host(`dashcam.prisoneer.org`)) && !PathPrefix(`/api`)
       - traefik.http.routers.webapp.entrypoints=web
       - traefik.http.services.webapp.loadbalancer.server.port=80
     restart: always
@@ -65,11 +65,9 @@ services:
       start_period: 10s
     labels:
       - "traefik.enable=true"
-
-      - "traefik.http.routers.test.rule=PathPrefix(`/api/devices`)"
-      - "traefik.http.routers.test.entrypoints=web"
-
-      - "traefik.http.services.test.loadbalancer.server.port=8000"
+      - "traefik.http.routers.device.rule=PathPrefix(`/api/devices`)"
+      - "traefik.http.routers.device.entrypoints=web"
+      - "traefik.http.services.device.loadbalancer.server.port=8000"
 
   # for demo purpose only, so we have https in local development without setting up certs
   # op run --env-file=.env -- docker compose up -d --build --remove-orphans
