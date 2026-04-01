@@ -59,3 +59,29 @@ services:
     restart: always
     depends_on:
       - mqtt
+
+  video-recorder:
+    build:
+      context: ./video_recorder
+    container_name: video-recorder
+    environment:
+      - MQTT_HOST=mqtt
+      - MQTT_PORT=1883
+      - CRASH_TOPIC=events/crash
+      - API_KEY_TOPIC=config/api_key
+      - VIDEO_DEVICE=/dev/video0
+      - VIDEO_WIDTH=1280
+      - VIDEO_HEIGHT=720
+      - VIDEO_FPS=30
+      - PRE_WINDOW_MS=5000
+      - POST_WINDOW_MS=5000
+      - RETENTION_MARGIN_MS=5000
+      - FRAGMENT_MS=1000
+      - RECORDINGS_DIR=/data/fragments
+      - CLIPS_DIR=/data/clips
+      - MANIFEST_PATH=/data/manifest.json
+    restart: always
+    depends_on:
+      - mqtt
+    devices:
+      - /dev/video2:/dev/video0
