@@ -109,25 +109,6 @@ const MOCK_VIDEOS: Video[] = [
   },
 ];
 
-/**
- * In-memory device list. Mutations (create, rename, delete) are applied
- * directly so they persist within the current browser session during mock mode.
- */
-const MOCK_DEVICES: Device[] = [
-  {
-    device_id: 'dev-001',
-    user_id: 'user-mock',
-    name: 'Tesla Model 3 – Wagen 1',
-    x_api_key: 'dsk_mock_aabbccdd1111',
-  },
-  {
-    device_id: 'dev-002',
-    user_id: 'user-mock',
-    name: 'Bestelwagen Depot Gent',
-    x_api_key: 'dsk_mock_eeff22334455',
-  },
-];
-
 
 // ── Video API ─────────────────────────────────────────────────────────────────
 
@@ -202,11 +183,6 @@ export async function deleteVideo(client: ApiClient, id: string): Promise<void> 
  * @param client - Authenticated API client from createApiClient().
  */
 export async function fetchDevices(client: ApiClient): Promise<Device[]> {
-  if (MOCK) {
-    await delay(300);
-    return [...MOCK_DEVICES];
-  }
-
   return client.request<Device[]>('/devices/');
 }
 
@@ -218,18 +194,6 @@ export async function fetchDevices(client: ApiClient): Promise<Device[]> {
  * @returns The newly created device including its generated API key.
  */
 export async function createDevice(client: ApiClient, name: string): Promise<Device> {
-  if (MOCK) {
-    await delay(400);
-    const dev: Device = {
-      device_id: `dev-${Date.now()}`,
-      user_id:   'user-mock',
-      name,
-      x_api_key: `dsk_mock_${Math.random().toString(36).slice(2, 14)}`,
-    };
-    MOCK_DEVICES.push(dev);
-    return dev;
-  }
-
   return client.request<Device>('/devices/', {
     method: 'POST',
     body:   { name },
@@ -249,16 +213,6 @@ export async function updateDevice(
   deviceId: string,
   name:     string,
 ): Promise<Device> {
-  if (MOCK) {
-    await delay(300);
-    const dev = MOCK_DEVICES.find(d => d.device_id === deviceId);
-    if (!dev) {
-      throw new Error('Device not found');
-    }
-    dev.name = name;
-    return { ...dev };
-  }
-
   return client.request<Device>(`/devices/${deviceId}`, {
     method: 'PUT',
     body:   { name },
@@ -272,14 +226,5 @@ export async function updateDevice(
  * @param deviceId - The device_id of the device to delete.
  */
 export async function deleteDevice(client: ApiClient, deviceId: string): Promise<void> {
-  if (MOCK) {
-    await delay(300);
-    const idx = MOCK_DEVICES.findIndex(d => d.device_id === deviceId);
-    if (idx !== -1) {
-      MOCK_DEVICES.splice(idx, 1);
-    }
-    return;
-  }
-
   await client.request<unknown>(`/devices/${deviceId}`, { method: 'DELETE' });
 }
