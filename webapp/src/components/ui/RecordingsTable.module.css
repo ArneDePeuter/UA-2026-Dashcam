@@ -1,3 +1,15 @@
+/**
+ * Styles for the RecordingsTable component.
+ *
+ * Structure:
+ *   .table / th / .row / td  — the data table itself
+ *   .mono                    — monospace utility class for cell content
+ *   .filename                — truncated filename cell
+ *   .faint                   — dimmed placeholder text (e.g. "—")
+ *   .viewBtn                 — accent-coloured "VIEW" button per row
+ *   .allBtn                  — "VIEW ALL N RECORDINGS" footer button
+ */
+
 .table {
   width: 100%;
   border-collapse: collapse;

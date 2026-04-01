@@ -227,10 +227,12 @@ export default function Devices() {
    */
   const [reload, setReload] = useState(0);
 
-  const { data: devices = [], loading } = useAsync(
+  const { data, loading } = useAsync<Device[]>(
     () => fetchDevices(client),
     [reload],
   );
+
+  const devices = data ?? [];
 
   // ── UI state ─────────────────────────────────────────────────────────────
 

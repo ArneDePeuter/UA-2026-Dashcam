@@ -1,3 +1,29 @@
+/**
+ * Styles for the VideoDetail page.
+ *
+ * Layout: two-column grid — video player on the left, sensor panels on the right.
+ * Collapses to single column below 800px.
+ *
+ * Structure:
+ *   .root           — page container, max-width constrained
+ *   .topBar         — back button + trigger badge + delete button row
+ *   .trigger        — coloured trigger pill (colour via --c custom property)
+ *   .filename       — large recording filename heading
+ *   .recorded       — timestamp subtitle line
+ *   .layout         — two-column CSS grid
+ *   .playerCol      — left column: video + download link + notes
+ *   .player         — 16:9 video container
+ *   .noVideo        — placeholder shown when stream_url is null
+ *   .downloadBtn    — "OPEN ORIGINAL FILE" link button
+ *   .notes          — driver notes panel
+ *   .infoCol        — right column: stacked sensor data panels
+ *   .panel          — individual sensor panel card
+ *   .panelTitle     — panel heading with icon
+ *   .dataRow        — key/value row inside a panel
+ *   .severityBar    — gradient progress bar for impact severity
+ *   .severityFill   — animated fill inside the severity bar
+ */
+
 .root { max-width: min(1100px, 95%); }
 
 .topBar {
@@ -60,7 +86,7 @@
 }
 
 .filename {
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: clamp(18px, 2.5vw, 24px);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -113,7 +139,7 @@
 
 .noVideo {
   text-align: center;
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 13px;
   letter-spacing: 0.15em;
   color: var(--text-faint);
@@ -129,7 +155,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 11px;
   letter-spacing: 0.1em;
   color: var(--text-dim);

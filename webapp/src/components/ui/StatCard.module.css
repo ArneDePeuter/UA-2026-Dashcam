@@ -1,3 +1,17 @@
+/**
+ * Styles for the StatCard component.
+ *
+ * Each card has a 3px accent bar on the left edge (::before pseudo-element).
+ * The .value colour can be overridden via an inline style for status colours
+ * (e.g. red for crash count, yellow for voice count).
+ *
+ * Structure:
+ *   .card    — outer container with left accent bar
+ *   .value   — large primary metric number
+ *   .label   — small all-caps monospace label below the value
+ *   .sub     — optional secondary line in body font
+ */
+
 .card {
   background: var(--bg-1);
   border: 1px solid var(--border);
@@ -16,7 +30,7 @@
 }
 
 .value {
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 36px;
   font-weight: 700;
   color: var(--text);

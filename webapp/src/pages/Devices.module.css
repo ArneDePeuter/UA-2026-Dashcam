@@ -1,3 +1,25 @@
+/**
+ * Styles for the Devices page.
+ *
+ * Structure:
+ *   .root            — page container, max-width constrained
+ *   .header          — page title + "ADD DEVICE" button row
+ *   .addBtn          — accent-filled button (used in header and empty state)
+ *   .errorBanner     — dismissible error message bar
+ *   .empty           — centred empty state with icon and action button
+ *   .grid            — responsive auto-fill card grid
+ *   .card            — individual device card
+ *   .cardHeader      — device icon + action buttons (rename / delete)
+ *   .cardName        — device display name
+ *   .renameRow       — inline rename input + confirm/cancel buttons
+ *   .apiKeyRow       — API key display row with copy button
+ *   .devId           — device ID display row
+ *   .dashBtn         — "OPEN DASHBOARD" full-width button at card bottom
+ *   .deleteOverlay   — full-card overlay asking for delete confirmation
+ *   .modalBackdrop   — fixed overlay behind the Add Device modal
+ *   .modal           — Add Device modal card
+ */
+
 .root { max-width: min(1100px, 95%); }
 
 /* ── Header ── */
@@ -9,7 +31,7 @@
 }
 
 .title {
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: clamp(24px, 3vw, 32px);
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -145,7 +167,7 @@
 
 /* ── Card name ── */
 .cardName {
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 15px;
   font-weight: 600;
   color: var(--text-h);
@@ -164,7 +186,7 @@
   background: var(--bg-2);
   border: 1px solid var(--border-bright);
   color: var(--text-h);
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 14px;
   padding: 6px 10px;
   outline: none;
@@ -363,7 +385,7 @@
 }
 
 .modalTitle {
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -389,7 +411,7 @@
   background: var(--bg-2);
   border: 1px solid var(--border-bright);
   color: var(--text-h);
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 14px;
   padding: 10px 14px;
   outline: none;
