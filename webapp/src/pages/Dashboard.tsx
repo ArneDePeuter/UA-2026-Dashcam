@@ -1,219 +1,100 @@
-import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Mic, Camera, Clock, type LucideIcon } from 'lucide-react';
+import { Camera, Clock } from 'lucide-react';
 
 import { fetchVideos } from '../lib/api';
-import type { Video, VideoListResponse, Trigger } from '../types/videoTypes';
+import { useApiClient } from '../hooks/useApiClient';
+import { useAsync } from '../hooks/useAsync';
+import { StatCard } from '../components/ui/StatCard';
+import { RecordingsTable } from '../components/ui/RecordingsTable';
+import { LoadingScreen } from '../components/ui/LoadingScreen';
 import styles from './Dashboard.module.css';
 
 
-interface TriggerMeta {
-  icon: LucideIcon;
-  label: string;
-  color: string;
-}
+// ── Constants ─────────────────────────────────────────────────────────────────
 
-const TRIGGER_META: Record<Trigger, TriggerMeta> = {
-  crash: {
-    icon: AlertTriangle,
-    label: 'CRASH DETECTED',
-    color: 'var(--red)',
-  },
-  voice: {
-    icon: Mic,
-    label: 'VOICE TRIGGER',
-    color: 'var(--yellow)',
-  },
-};
+/** Number of recent recordings shown in the preview table. */
+const RECENT_LIMIT = 5;
 
-type TriggerBadgeProps = {
-  trigger: Trigger;
-};
+/** Maximum number of videos fetched for the dashboard summary. */
+const FETCH_LIMIT = 100;
 
-function TriggerBadge({ trigger }: TriggerBadgeProps) {
-  const { icon: Icon, label, color } = TRIGGER_META[trigger];
 
-  const style = {
-    '--c': color,
-  } as React.CSSProperties;
+// ── Page ──────────────────────────────────────────────────────────────────────
 
-  return (
-      <span className={styles.badge} style={style}>
-      <Icon size={10} />
-        {label}
-    </span>
-  );
-}
-
-type StatCardProps = {
-  label: string;
-  value: string | number;
-  sub?: string;
-};
-
-function StatCard({ label, value, sub }: StatCardProps) {
-  return (
-      <div className={styles.statCard}>
-        <div className={styles.statValue}>{value}</div>
-        <div className={styles.statLabel}>{label}</div>
-        {sub && <div className={styles.statSub}>{sub}</div>}
-      </div>
-  );
-}
-
+/**
+ * Dashboard page — the default landing view after login.
+ * Shows aggregate stats (total, crash, voice counts) and a preview of
+ * the five most recent recordings. Navigates to /videos for the full list.
+ */
 export default function Dashboard() {
-  // states
-  const [data, setData] = useState<VideoListResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  // hooks
   const navigate = useNavigate();
+  const client   = useApiClient();
 
-  // retrieve videos on mount
-  useEffect(() => {
-    fetchVideos(0, 100)
-      .then(d => { setData(d); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, []);
+  const { data, loading } = useAsync(
+    () => fetchVideos(client, 0, FETCH_LIMIT),
+    [],
+  );
 
-  // loading screen
   if (loading) {
     return (
-        <div className={styles.loading}>
-          LOADING…
-        </div>
+      <LoadingScreen />
     );
   }
 
-  // no data to display
-  if (!data)   {
+  if (!data) {
     return (
-        <div className={styles.loading}>
-          Failed to load data.
-        </div>
+      <LoadingScreen message="Failed to load data." />
     );
   }
 
-  // Videos, counts and latests videos to show
-  const videos: Video[] = data.videos;
-  const crashCount= videos.filter(v => v.trigger === 'crash').length;
-  const voiceCount= videos.filter(v => v.trigger === 'voice').length;
-  const latestVideos = videos.slice(0, 5);
+  const { videos, total } = data;
+  const crashCount = videos.filter(v => v.trigger === 'crash').length;
+  const voiceCount = videos.filter(v => v.trigger === 'voice').length;
 
   return (
-      <div className={styles.root}>
+    <div className={styles.root}>
 
-        {/* HEADER */}
-
-        <div className={styles.header}>
-          <div>
-            <h1 className={styles.title}>OVERVIEW</h1>
-            <p className={styles.sub}>
-              Incident summary and recent activity
-            </p>
-          </div>
-
-          <div className={styles.headerRight}>
-            <Camera size={14} />
-            <span className={styles.mono}>
-            {data.total} RECORDINGS STORED
-          </span>
-          </div>
+      {/* HEADER */}
+      <div className={styles.header}>
+        <div>
+          <h1 className={styles.title}>OVERVIEW</h1>
+          <p className={styles.sub}>Incident summary and recent activity</p>
         </div>
 
-
-        {/* STATS */}
-
-        <div className={styles.stats}>
-          <StatCard
-              label="TOTAL INCIDENTS"
-              value={data.total}
-          />
-
-          <StatCard
-              label="CRASH DETECTED"
-              value={crashCount}
-          />
-
-          <StatCard
-              label="VOICE TRIGGERED"
-              value={voiceCount}
-          />
-        </div>
-
-
-        {/* RECENT RECORDINGS */}
-
-        <div className={styles.section}>
-          <h2 className={styles.sectionTitle}>
-            <Clock size={14} />
-            RECENT RECORDINGS
-          </h2>
-
-          {latestVideos.length === 0 ? (
-              <div className={styles.empty}>
-                No recordings yet.
-              </div>
-          ) : (
-              <table className={styles.table}>
-                <thead>
-                <tr>
-                  <th>TRIGGER</th>
-                  <th>DATE / TIME</th>
-                  <th>SPEED</th>
-                  <th>FILE</th>
-                  <th />
-                </tr>
-                </thead>
-
-                <tbody>
-                {latestVideos.map((v) => (
-                    <tr
-                        key={v.video_id}
-                        className={styles.row}
-                        onClick={() => navigate(`/videos/${v.video_id}`)}
-                    >
-                      <td>
-                        <TriggerBadge trigger={v.trigger} />
-                      </td>
-
-                      <td className={styles.mono}>
-                        {new Date(v.recorded_at).toLocaleString()}
-                      </td>
-
-                      <td className={styles.mono}>
-                        {v.speed_kmh != null ?
-                            `${Math.round(v.speed_kmh)} km/h`
-                              :
-                            <span className={styles.faint}>—</span>}
-                      </td>
-
-                      <td className={`${styles.mono} ${styles.filename}`}>
-                        {v.filename}
-                      </td>
-
-                      <td>
-                        <button className={styles.viewBtn}>
-                          <span>VIEW</span>
-                          <ArrowRight size={10} />
-                        </button>
-                      </td>
-                    </tr>
-                ))}
-                </tbody>
-              </table>
-          )}
-
-          {data.total > 5 && (
-              <button
-                  className={styles.allBtn}
-                  onClick={() => navigate('/videos')}
-              >
-                <span>VIEW ALL {data.total} RECORDINGS</span>
-                <ArrowRight size={16} />
-              </button>
-          )}
-
+        <div className={styles.headerRight}>
+          <Camera size={14} />
+          <span className={styles.mono}>{total} RECORDINGS STORED</span>
         </div>
       </div>
+
+      {/* STATS */}
+      <div className={styles.stats}>
+        <StatCard label="TOTAL INCIDENTS" value={total} />
+        <StatCard label="CRASH DETECTED"  value={crashCount} />
+        <StatCard label="VOICE TRIGGERED" value={voiceCount} />
+      </div>
+
+      {/* RECENT RECORDINGS */}
+      <div className={styles.section}>
+        <h2 className={styles.sectionTitle}>
+          <Clock size={14} />
+          RECENT RECORDINGS
+        </h2>
+
+        {videos.length === 0 ? (
+          <div className={styles.empty}>
+            No recordings yet.
+          </div>
+        ) : (
+          <RecordingsTable
+            videos={videos}
+            limit={RECENT_LIMIT}
+            total={total}
+            onViewAll={() => navigate('/videos')}
+          />
+        )}
+      </div>
+
+    </div>
   );
 }

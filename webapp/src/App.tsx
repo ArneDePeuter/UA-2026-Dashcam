@@ -7,29 +7,58 @@ import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
 import Videos from './pages/Videos';
 import VideoDetail from './pages/VideoDetail';
-import Devices from "./pages/Devices.tsx";
+import Devices from './pages/Devices';
 import DeviceDashboard from './pages/DeviceDashboard';
 
 
-function ProtectedRoute({ children }: { children: ReactNode }) {
+// ── ProtectedRoute ────────────────────────────────────────────────────────────
+
+interface ProtectedRouteProps {
+  children: ReactNode;
+}
+
+/**
+ * Wraps a route element and redirects unauthenticated users to /login.
+ * Shows a loading placeholder while Auth0 resolves the session.
+ */
+function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { isLoading, isAuthenticated } = useAuth0();
 
   if (isLoading) {
-    return <div>Loading...</div>;
+    return (
+      <div>
+        Loading...
+      </div>
+    );
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return (
+      <Navigate to="/login" replace />
+    );
   }
 
-  return <>{children}</>;
+  return (
+    <>{children}</>
+  );
 }
 
+
+// ── App ───────────────────────────────────────────────────────────────────────
+
+/**
+ * Root component. Declares all client-side routes.
+ * Protected routes are wrapped in <ProtectedRoute> and rendered inside <Layout>.
+ */
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route
+          path="/"
+          element={<Home />}
+        />
+
         <Route
           path="/devices"
           element={
@@ -85,7 +114,11 @@ export default function App() {
           }
         />
 
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        {/* Catch-all: redirect unknown paths to dashboard */}
+        <Route
+          path="*"
+          element={<Navigate to="/dashboard" replace />}
+        />
       </Routes>
     </BrowserRouter>
   );

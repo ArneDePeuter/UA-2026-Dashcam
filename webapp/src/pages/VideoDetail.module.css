@@ -1,13 +1,30 @@
-.root { max-width: 1100px; }
+/**
+ * Styles for the VideoDetail page.
+ *
+ * Layout: two-column grid — video player on the left, sensor panels on the right.
+ * Collapses to single column below 800px.
+ *
+ * Structure:
+ *   .root           — page container, max-width constrained
+ *   .topBar         — back button + trigger badge + delete button row
+ *   .trigger        — coloured trigger pill (colour via --c custom property)
+ *   .filename       — large recording filename heading
+ *   .recorded       — timestamp subtitle line
+ *   .layout         — two-column CSS grid
+ *   .playerCol      — left column: video + download link + notes
+ *   .player         — 16:9 video container
+ *   .noVideo        — placeholder shown when stream_url is null
+ *   .downloadBtn    — "OPEN ORIGINAL FILE" link button
+ *   .notes          — driver notes panel
+ *   .infoCol        — right column: stacked sensor data panels
+ *   .panel          — individual sensor panel card
+ *   .panelTitle     — panel heading with icon
+ *   .dataRow        — key/value row inside a panel
+ *   .severityBar    — gradient progress bar for impact severity
+ *   .severityFill   — animated fill inside the severity bar
+ */
 
-.loading {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-faint);
-  letter-spacing: 0.2em;
-  padding: 60px;
-  text-align: center;
-}
+.root { max-width: min(1100px, 95%); }
 
 .topBar {
   display: flex;
@@ -38,7 +55,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 11px;
   letter-spacing: 0.12em;
   --c: var(--accent);
@@ -64,20 +81,20 @@
 
 .deleteBtn:hover {
   color: var(--red);
-  border-color: rgba(232,64,64,0.35);
-  background: rgba(232,64,64,0.06);
+  border-color: rgba(232, 64, 64, 0.35);
+  background: rgba(232, 64, 64, 0.06);
 }
 
 .filename {
-  font-family: var(--font-display);
-  font-size: 24px;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(18px, 2.5vw, 24px);
   font-weight: 700;
   letter-spacing: 0.06em;
   margin-bottom: 6px;
 }
 
 .recorded {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 11px;
   color: var(--text-faint);
   letter-spacing: 0.06em;
@@ -86,9 +103,15 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr min(320px, 35%);
   gap: 20px;
   align-items: start;
+}
+
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .playerCol {
@@ -101,7 +124,7 @@
   background: var(--bg-2);
   border: 1px solid var(--border);
   overflow: hidden;
-  aspect-ratio: 16/9;
+  aspect-ratio: 16 / 9;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -116,7 +139,7 @@
 
 .noVideo {
   text-align: center;
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 13px;
   letter-spacing: 0.15em;
   color: var(--text-faint);
@@ -132,7 +155,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 11px;
   letter-spacing: 0.1em;
   color: var(--text-dim);
@@ -144,7 +167,7 @@
 
 .downloadBtn:hover {
   color: var(--accent);
-  border-color: rgba(255,107,26,0.35);
+  border-color: rgba(255, 107, 26, 0.35);
   background: var(--accent-glow);
 }
 
@@ -155,7 +178,7 @@
 }
 
 .notesLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 9px;
   letter-spacing: 0.2em;
   color: var(--text-faint);
@@ -184,7 +207,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.2em;
   color: var(--text-faint);
@@ -198,13 +221,13 @@
   justify-content: space-between;
   align-items: center;
   padding: 5px 0;
-  border-bottom: 1px solid rgba(255,255,255,0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
 }
 
 .dataRow:last-child { border-bottom: none; }
 
 .dataLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.1em;
   color: var(--text-faint);
@@ -215,14 +238,14 @@
   color: var(--text);
 }
 
-.mono { font-family: var(--font-mono); font-size: 11px; }
+.mono { font-family: var(--font-mono), monospace; font-size: 11px; }
 
 .mapsLink {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   margin-top: 10px;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   letter-spacing: 0.1em;
   color: var(--accent);
@@ -246,7 +269,7 @@
 }
 
 .severityLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 11px;
   color: var(--text-dim);
   letter-spacing: 0.08em;
