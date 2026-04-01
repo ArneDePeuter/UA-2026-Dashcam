@@ -1,5 +1,5 @@
 import { type ApiClient } from './apiClient';
-import type { Video, VideoListResponse } from '../types/videoTypes';
+import type { Video, VideoListResponse, VideoUpdatePayload } from '../types/videoTypes';
 import type { Device } from '../types/deviceTypes';
 
 
@@ -174,6 +174,40 @@ export async function deleteVideo(client: ApiClient, id: string): Promise<void> 
   await client.request<unknown>(`/videos/${id}`, { method: 'DELETE' });
 }
 
+/**
+ * Updates the title and/or notes of a recording.
+ *
+ * @param client  - Authenticated API client from createApiClient().
+ * @param id      - The video_id of the recording to update.
+ * @param payload - Fields to update: title and/or notes.
+ * @returns The updated video object.
+ */
+export async function updateVideo(
+  client:  ApiClient,
+  id:      string,
+  payload: VideoUpdatePayload,
+): Promise<Video> {
+  if (MOCK) {
+    await delay(200);
+    const video = MOCK_VIDEOS.find(v => v.video_id === id);
+    if (!video) {
+      throw new Error(`Video ${id} not found`);
+    }
+    if (payload.filename !== undefined && payload.filename !== null) {
+      video.filename = payload.filename;
+    }
+
+    if ('notes' in payload) {
+      video.notes = payload.notes ?? null;
+    }
+    return { ...video };
+  }
+
+  return client.request<Video>(`/videos/${id}`, {
+    method: 'PATCH',
+    body:   payload,
+  });
+}
 
 // ── Device API ────────────────────────────────────────────────────────────────
 

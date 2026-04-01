@@ -93,6 +93,56 @@
   margin-bottom: 6px;
 }
 
+/* Inline filename editing */
+.headerRow {
+  margin-bottom: 4px;
+}
+
+.filenameRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.filenameEditRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.filenameInput {
+  flex: 1;
+  background: var(--bg-2);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(16px, 2.2vw, 22px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 6px 10px;
+  outline: none;
+}
+
+.editIconBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  transition: all 0.15s;
+  padding: 0;
+}
+
+.editIconBtn:hover {
+  border-color: var(--border-bright);
+  color: var(--text);
+}
+
 .recorded {
   font-family: var(--font-mono), monospace;
   font-size: 11px;
@@ -177,18 +227,79 @@
   padding: 14px 16px;
 }
 
+.notesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
 .notesLabel {
   font-family: var(--font-mono), monospace;
   font-size: 9px;
   letter-spacing: 0.2em;
   color: var(--text-faint);
-  margin-bottom: 6px;
 }
 
 .notesText {
   font-size: 13px;
   color: var(--text-dim);
   line-height: 1.5;
+}
+
+.notesEmpty {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.notesEditArea {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notesTextarea {
+  width: 100%;
+  background: var(--bg-3);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  resize: vertical;
+  outline: none;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.notesEditActions {
+  display: flex;
+  gap: 8px;
+}
+
+.notesConfirmBtn,
+.notesCancelBtn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  transition: all 0.15s;
+}
+
+.notesConfirmBtn:hover {
+  color: var(--accent);
+  border-color: rgba(255, 107, 26, 0.35);
+  background: var(--accent-glow);
+}
+
+.notesCancelBtn:hover {
+  color: var(--text);
+  border-color: var(--border-bright);
 }
 
 .infoCol {
