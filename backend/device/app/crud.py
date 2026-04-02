@@ -5,6 +5,11 @@ import secrets
 
 from app.models import Device
 
+from uuid import UUID
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from app.models import AccelerometerUpload, Event, GpsUpload, VideoUpload
+
 
 def generate_api_key() -> str:
     return secrets.token_urlsafe(32)
@@ -63,3 +68,63 @@ async def get_device_by_api_key(db, api_key: str) -> Optional[Device]:
         select(Device).where(Device.x_api_key == api_key)
     )
     return result.scalar_one_or_none()
+
+
+
+async def upsert_event(db: AsyncSession, *, event_id, device_id: UUID,
+                       user_id, reason: str, timestamp_ms: float) -> Event:
+    stmt = (pg_insert(Event).values(
+            event_id=event_id,
+            device_id=device_id,
+            user_id=user_id,
+            reason=reason,
+            timestamp_ms=timestamp_ms,
+        ).on_conflict_do_update(index_elements=["event_id"], set_={"reason": reason, "timestamp_ms": timestamp_ms})
+    )
+    await db.execute(stmt)
+    await db.commit()
+
+    result = await db.execute(select(Event).where(Event.event_id == event_id))
+    return result.scalar_one()
+
+
+async def record_video_upload(db: AsyncSession, *, event_id, device_id: UUID,
+                              file_path: str, file_size_bytes: int) -> VideoUpload:
+    row = VideoUpload(
+        event_id=event_id,
+        device_id=device_id,
+        file_path=file_path,
+        file_size_bytes=file_size_bytes,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def record_accelerometer_upload(db: AsyncSession, *, event_id, device_id: UUID,
+    file_path, sample_count) -> AccelerometerUpload:
+    row = AccelerometerUpload(
+        event_id=event_id,
+        device_id=device_id,
+        file_path=file_path,
+        sample_count=sample_count,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def record_gps_upload(db: AsyncSession, *, event_id, device_id: UUID,
+    file_path, sample_count: int) -> GpsUpload:
+    row = GpsUpload(
+        event_id=event_id,
+        device_id=device_id,
+        file_path=file_path,
+        sample_count=sample_count,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return row
