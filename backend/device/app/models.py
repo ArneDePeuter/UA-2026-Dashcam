@@ -1,4 +1,5 @@
-from sqlalchemy import Column, String
+from datetime import datetime
+from sqlalchemy import Column, String, Float, Integer, DateTime
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
 
@@ -12,3 +13,47 @@ class Device(Base):
     user_id = Column(String, nullable=False, index=True)
     name = Column(String, nullable=False)
     x_api_key = Column(String, unique=True, nullable=False, index=True)
+
+
+class Event(Base):
+    __tablename__ = "events"
+
+    event_id = Column(String, primary_key=True)
+    device_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    reason = Column(String, nullable=False)
+    timestamp_ms = Column(Float, nullable=False)
+    received_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class VideoUpload(Base):
+    __tablename__ = "video_uploads"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_id = Column(String, nullable=False, index=True)
+    device_id = Column(UUID(as_uuid=True), nullable=False)
+    file_path = Column(String, nullable=False)
+    file_size_bytes = Column(Integer, nullable=False)
+    uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AccelerometerUpload(Base):
+    __tablename__ = "accelerometer_uploads"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_id = Column(String, nullable=False, index=True)
+    device_id = Column(UUID(as_uuid=True), nullable=False)
+    file_path = Column(String, nullable=False)
+    sample_count = Column(Integer, nullable=False)
+    uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class GpsUpload(Base):
+    __tablename__ = "gps_uploads"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_id = Column(String, nullable=False, index=True)
+    device_id = Column(UUID(as_uuid=True), nullable=False)
+    file_path = Column(String, nullable=False)
+    sample_count = Column(Integer, nullable=False)
+    uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
