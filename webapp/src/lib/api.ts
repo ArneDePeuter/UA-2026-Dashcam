@@ -1,39 +1,31 @@
-import type { Video, VideoListResponse } from '../types/videoTypes.ts';
-import type { TokenResponse } from '../types/tokenTypes.ts';
+import { type ApiClient } from './apiClient';
+import type { Video, VideoListResponse, VideoUpdatePayload } from '../types/videoTypes';
+import type { Device } from '../types/deviceTypes';
 
 
+// ── Mock toggle ───────────────────────────────────────────────────────────────
+
+/**
+ * When VITE_MOCK=true all functions return in-memory data without hitting
+ * the network. Flip this in .env during local development.
+ */
 const MOCK = import.meta.env.VITE_MOCK === 'true';
-const BASE = '/api';
-
-// TODO: gotta take a proper look at his, this is just a mockup
-
-function getToken(): string | null {
-  return localStorage.getItem('token');
-}
-
-function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return {
-    Authorization: `Bearer ${getToken()}`,
-    ...extra,
-  };
-}
-
-async function handleResponse<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail ?? 'Request failed');
-  }
-  return res.json() as Promise<T>;
-}
 
 
-const MOCK_TOKEN = 'mock.eyJzdWIiOiJtb2NrLXVzZXIifQ.mock';
+// ── Mock helpers ──────────────────────────────────────────────────────────────
 
+/** Simulates network latency in mock mode so loading states are visible. */
 function delay(ms = 400): Promise<void> {
   return new Promise(r => setTimeout(r, ms));
 }
 
-// In-memory list so deletes persist for the current session
+
+// ── Mock data ─────────────────────────────────────────────────────────────────
+
+/**
+ * In-memory video list. Mutations (delete) are applied directly so they
+ * persist within the current browser session during mock mode.
+ */
 const MOCK_VIDEOS: Video[] = [
   {
     video_id: 'vid-001',
@@ -117,71 +109,156 @@ const MOCK_VIDEOS: Video[] = [
   },
 ];
 
-// ── Exported functions ────────────────────────────────────────────────────────
 
-export async function login(email: string, password: string): Promise<TokenResponse> {
-  if (MOCK) {
-    await delay(600);
-    return { access_token: MOCK_TOKEN, token_type: 'bearer' };
-  }
-  const form = new URLSearchParams();
-  form.append('username', email);
-  form.append('password', password);
-  const res = await fetch(`${BASE}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: form,
-  });
-  return handleResponse<TokenResponse>(res);
-}
+// ── Video API ─────────────────────────────────────────────────────────────────
 
-export async function register(email: string, password: string): Promise<TokenResponse> {
-  if (MOCK) {
-    await delay(600);
-    return { access_token: MOCK_TOKEN, token_type: 'bearer' };
-  }
-  const res = await fetch(`${BASE}/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  return handleResponse<TokenResponse>(res);
-}
-
-export async function fetchVideos(skip = 0, limit = 200): Promise<VideoListResponse> {
+/**
+ * Fetches a paginated list of recordings for the authenticated user.
+ *
+ * @param client - Authenticated API client from createApiClient().
+ * @param skip - Number of records to skip (for pagination). Defaults to 0.
+ * @param limit - Maximum records to return. Defaults to 200.
+ */
+export async function fetchVideos(
+  client: ApiClient,
+  skip  = 0,
+  limit = 200,
+): Promise<VideoListResponse> {
   if (MOCK) {
     await delay(300);
-    return { videos: MOCK_VIDEOS.slice(skip, skip + limit), total: MOCK_VIDEOS.length };
+    return {
+      videos: MOCK_VIDEOS.slice(skip, skip + limit),
+      total:  MOCK_VIDEOS.length,
+    };
   }
-  const res = await fetch(`${BASE}/videos/?skip=${skip}&limit=${limit}`, {
-    headers: authHeaders(),
-  });
-  return handleResponse<VideoListResponse>(res);
+
+  return client.request<VideoListResponse>(`/videos/?skip=${skip}&limit=${limit}`);
 }
 
-export async function fetchVideo(id: string): Promise<Video> {
+/**
+ * Fetches a single recording by its ID.
+ *
+ * @param client - Authenticated API client from createApiClient().
+ * @param id - The video_id of the recording to fetch.
+ * @throws When no recording with the given id exists.
+ */
+export async function fetchVideo(client: ApiClient, id: string): Promise<Video> {
   if (MOCK) {
     await delay(200);
     const video = MOCK_VIDEOS.find(v => v.video_id === id);
-    if (!video) throw new Error(`Video ${id} not found`);
+    if (!video) {
+      throw new Error(`Video ${id} not found`);
+    }
     return video;
   }
-  const res = await fetch(`${BASE}/videos/${id}`, {
-    headers: authHeaders(),
-  });
-  return handleResponse<Video>(res);
+
+  return client.request<Video>(`/videos/${id}`);
 }
 
-export async function deleteVideo(id: string): Promise<void> {
+/**
+ * Permanently deletes a recording.
+ *
+ * @param client - Authenticated API client from createApiClient().
+ * @param id - The video_id of the recording to delete.
+ */
+export async function deleteVideo(client: ApiClient, id: string): Promise<void> {
   if (MOCK) {
     await delay(200);
     const idx = MOCK_VIDEOS.findIndex(v => v.video_id === id);
-    if (idx !== -1) MOCK_VIDEOS.splice(idx, 1);
+    if (idx !== -1) {
+      MOCK_VIDEOS.splice(idx, 1);
+    }
     return;
   }
-  const res = await fetch(`${BASE}/videos/${id}`, {
-    method: 'DELETE',
-    headers: authHeaders(),
+
+  await client.request<unknown>(`/videos/${id}`, { method: 'DELETE' });
+}
+
+/**
+ * Updates the title and/or notes of a recording.
+ *
+ * @param client  - Authenticated API client from createApiClient().
+ * @param id      - The video_id of the recording to update.
+ * @param payload - Fields to update: title and/or notes.
+ * @returns The updated video object.
+ */
+export async function updateVideo(
+  client:  ApiClient,
+  id:      string,
+  payload: VideoUpdatePayload,
+): Promise<Video> {
+  if (MOCK) {
+    await delay(200);
+    const video = MOCK_VIDEOS.find(v => v.video_id === id);
+    if (!video) {
+      throw new Error(`Video ${id} not found`);
+    }
+    if (payload.filename !== undefined && payload.filename !== null) {
+      video.filename = payload.filename;
+    }
+
+    if ('notes' in payload) {
+      video.notes = payload.notes ?? null;
+    }
+    return { ...video };
+  }
+
+  return client.request<Video>(`/videos/${id}`, {
+    method: 'PATCH',
+    body:   payload,
   });
-  await handleResponse<unknown>(res);
+}
+
+// ── Device API ────────────────────────────────────────────────────────────────
+
+/**
+ * Fetches all devices registered to the authenticated user.
+ *
+ * @param client - Authenticated API client from createApiClient().
+ */
+export async function fetchDevices(client: ApiClient): Promise<Device[]> {
+  return client.request<Device[]>('/devices/');
+}
+
+/**
+ * Registers a new device under the authenticated user's account.
+ *
+ * @param client - Authenticated API client from createApiClient().
+ * @param name - Human-readable name for the device (e.g. "Tesla Model 3").
+ * @returns The newly created device including its generated API key.
+ */
+export async function createDevice(client: ApiClient, name: string): Promise<Device> {
+  return client.request<Device>('/devices/', {
+    method: 'POST',
+    body:   { name },
+  });
+}
+
+/**
+ * Renames an existing device.
+ *
+ * @param client - Authenticated API client from createApiClient().
+ * @param deviceId - The device_id of the device to update.
+ * @param name - The new display name.
+ * @returns The updated device object.
+ */
+export async function updateDevice(
+  client:   ApiClient,
+  deviceId: string,
+  name:     string,
+): Promise<Device> {
+  return client.request<Device>(`/devices/${deviceId}`, {
+    method: 'PUT',
+    body:   { name },
+  });
+}
+
+/**
+ * Permanently deletes a device and its associated API key.
+ *
+ * @param client - Authenticated API client from createApiClient().
+ * @param deviceId - The device_id of the device to delete.
+ */
+export async function deleteDevice(client: ApiClient, deviceId: string): Promise<void> {
+  await client.request<unknown>(`/devices/${deviceId}`, { method: 'DELETE' });
 }
