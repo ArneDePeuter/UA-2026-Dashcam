@@ -1,0 +1,89 @@
+/**
+ * Styles for the RecordingsTable component.
+ *
+ * Structure:
+ *   .table / th / .row / td  — the data table itself
+ *   .mono                    — monospace utility class for cell content
+ *   .filename                — truncated filename cell
+ *   .faint                   — dimmed placeholder text (e.g. "—")
+ *   .viewBtn                 — accent-coloured "VIEW" button per row
+ *   .allBtn                  — "VIEW ALL N RECORDINGS" footer button
+ */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--text-faint);
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.row {
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.row:hover { background: var(--bg-2); }
+
+.row td {
+  padding: 12px;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.mono {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.filename {
+  color: var(--text-dim);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faint { color: var(--text-faint); }
+
+.viewBtn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 107, 26, 0.3);
+  transition: all 0.15s;
+}
+
+.viewBtn:hover { background: var(--accent-glow); }
+
+.allBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  transition: all 0.15s;
+}
+
+.allBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

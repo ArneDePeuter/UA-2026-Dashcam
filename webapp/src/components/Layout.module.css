@@ -1,8 +1,27 @@
+/**
+ * Styles for the Layout shell component.
+ *
+ * Structure:
+ *   .root                 — full-viewport flex container
+ *   .sidebar              — fixed-width left column with nav
+ *   .content              — right column: topbar + main
+ *   .topbar               — sticky header with profile dropdown
+ *   .main                 — scrollable page content area
+ *
+ * The sidebar is sticky (not fixed) so it scrolls independently when its
+ * own content overflows, while the main area scrolls separately.
+ */
+
+/* ── Root ── */
+
 .root {
   display: flex;
   min-height: 100vh;
   background: var(--bg);
 }
+
+
+/* ── Sidebar ── */
 
 .sidebar {
   width: 220px;
@@ -35,19 +54,22 @@
 }
 
 .brandName {
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.15em;
 }
 
 .brandSub {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 8px;
   letter-spacing: 0.2em;
   color: var(--text-faint);
   margin-top: 1px;
 }
+
+
+/* ── Navigation ── */
 
 .nav {
   display: flex;
@@ -62,7 +84,7 @@
   gap: 10px;
   padding: 10px 12px;
   color: var(--text-dim);
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -81,6 +103,9 @@
   border-color: rgba(255, 107, 26, 0.2);
 }
 
+
+/* ── Sidebar bottom status bar ── */
+
 .bottom {
   display: flex;
   flex-direction: column;
@@ -94,7 +119,7 @@
   align-items: center;
   gap: 6px;
   color: var(--text-faint);
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 9px;
   letter-spacing: 0.12em;
   padding: 0 4px;
@@ -104,6 +129,7 @@
   white-space: nowrap;
 }
 
+/** Pulsing green dot indicating an active encrypted session. */
 .dot {
   width: 5px;
   height: 5px;
@@ -116,8 +142,11 @@
 
 @keyframes pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  50%       { opacity: 0.4; }
 }
+
+
+/* ── Right column ── */
 
 .content {
   flex: 1;
@@ -125,6 +154,9 @@
   display: flex;
   flex-direction: column;
 }
+
+
+/* ── Topbar ── */
 
 .topbar {
   height: 72px;
@@ -138,6 +170,9 @@
   top: 0;
   z-index: 20;
 }
+
+
+/* ── Profile dropdown ── */
 
 .profileArea {
   position: relative;
@@ -172,6 +207,7 @@
   border-radius: 50%;
 }
 
+/** Shown when the user has no profile picture in Auth0. */
 .avatarFallback {
   display: flex;
   align-items: center;
@@ -179,7 +215,7 @@
   border-radius: 50%;
   background: var(--accent);
   color: #fff;
-  font-family: var(--font-display);
+  font-family: var(--font-display), sans-serif;
   font-size: 13px;
   font-weight: 700;
 }
@@ -199,7 +235,7 @@
 }
 
 .profileEmail {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
   color: var(--text-faint);
   line-height: 1.2;
@@ -259,11 +295,17 @@
   background: rgba(232, 64, 64, 0.06);
 }
 
+
+/* ── Main content area ── */
+
 .main {
   flex: 1;
   overflow-y: auto;
   padding: 32px;
 }
+
+
+/* ── Responsive ── */
 
 @media (max-width: 900px) {
   .sidebar {

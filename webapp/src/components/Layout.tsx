@@ -6,19 +6,50 @@ import {
   LogOut,
   Shield,
   ChevronDown,
+  Cpu,
 } from 'lucide-react';
 import { useAuth0 } from '@auth0/auth0-react';
 
 import styles from './Layout.module.css';
 
-export default function Layout({ children }: { children: ReactNode }) {
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+interface LayoutProps {
+  /** Page content rendered inside the main scrollable area. */
+  children: ReactNode;
+}
+
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
+/**
+ * Root shell for all authenticated pages.
+ *
+ * Renders a fixed sidebar with navigation links and a sticky topbar with
+ * a user profile dropdown. Page content is passed as children and rendered
+ * inside the scrollable main area to the right of the sidebar.
+ *
+ * The profile dropdown closes on outside click (mousedown) and on Escape
+ * via document-level event listeners that are cleaned up on unmount.
+ *
+ * Auth state is read directly from useAuth0() — no custom auth layer needed.
+ */
+export default function Layout({ children }: LayoutProps) {
   const { user, logout } = useAuth0();
+
   const [menuOpen, setMenuOpen] = useState(false);
+
+  /** Ref attached to the profile area so outside-click detection works. */
   const profileRef = useRef<HTMLDivElement | null>(null);
 
+  // Close the dropdown when the user clicks outside it or presses Escape.
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (!profileRef.current) return;
+      if (!profileRef.current) {
+        return;
+      }
+
       if (!profileRef.current.contains(event.target as Node)) {
         setMenuOpen(false);
       }
@@ -39,6 +70,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  /** Triggers Auth0 logout and redirects to the app origin. */
   function handleLogout() {
     logout({
       logoutParams: {
@@ -47,11 +79,19 @@ export default function Layout({ children }: { children: ReactNode }) {
     });
   }
 
+  /**
+   * Best-effort display name: prefers full name, falls back to nickname,
+   * email, and finally the literal string "User".
+   */
   const displayName = user?.name ?? user?.nickname ?? user?.email ?? 'User';
+
+  /** First character of the display name, uppercased, for the avatar fallback. */
   const userInitial = displayName.charAt(0).toUpperCase();
 
   return (
     <div className={styles.root}>
+
+      {/* SIDEBAR */}
       <aside className={styles.sidebar}>
         <div className={styles.brand}>
           <span className={styles.brandIcon}>⬡</span>
@@ -82,6 +122,16 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Video size={16} />
             RECORDINGS
           </NavLink>
+
+          <NavLink
+            to="/devices"
+            className={({ isActive }) =>
+              `${styles.link} ${isActive ? styles.linkActive : ''}`
+            }
+          >
+            <Cpu size={16} />
+            DEVICES
+          </NavLink>
         </nav>
 
         <div className={styles.bottom}>
@@ -93,7 +143,10 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
+      {/* MAIN CONTENT */}
       <div className={styles.content}>
+
+        {/* TOPBAR */}
         <header className={styles.topbar}>
           <div />
 
@@ -112,11 +165,14 @@ export default function Layout({ children }: { children: ReactNode }) {
                   className={styles.avatar}
                 />
               ) : (
-                <div className={styles.avatarFallback}>{userInitial}</div>
+                <div className={styles.avatarFallback}>
+                  {userInitial}
+                </div>
               )}
 
               <div className={styles.profileMeta}>
                 <span className={styles.profileName}>{displayName}</span>
+
                 {user?.email && (
                   <span className={styles.profileEmail}>{user.email}</span>
                 )}
@@ -144,8 +200,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className={styles.main}>{children}</main>
+        <main className={styles.main}>
+          {children}
+        </main>
       </div>
+
     </div>
   );
 }
