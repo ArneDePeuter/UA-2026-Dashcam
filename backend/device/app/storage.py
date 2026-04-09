@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 
-UPLOAD_DIR = Path(os.getenv("STORAGE_DIR", "/backend/storage"))
+UPLOAD_DIR = Path(os.getenv("STORAGE_DIR", "storage"))
 
 
 def _ensure_dir(path):
