@@ -31,6 +31,8 @@ class EventMetadataRequest(BaseModel):
     event_id: str
     reason: str
     timestamp_ms: float = Field(...)
+    name: str | None = None
+    notes: str | None = None
 
 
 class AccelerometerSample(BaseModel):
@@ -65,6 +67,8 @@ class EventResponse(BaseModel):
     reason: str
     timestamp_ms: float
     received_at: datetime
+    name: str | None = None
+    notes: str | None = None
 
 
 class VideoUploadResponse(BaseModel):
@@ -85,3 +89,54 @@ class SensorUploadResponse(BaseModel):
     device_id: UUID
     sample_count: int
     uploaded_at: datetime
+
+
+class VideoInfo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    file_path: str
+    file_size_bytes: int
+    uploaded_at: datetime
+
+
+class AccelerometerInfo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    file_path: str
+    sample_count: int
+    uploaded_at: datetime
+
+
+class GpsInfo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    file_path: str
+    sample_count: int
+    uploaded_at: datetime
+
+
+class CrashSummaryResponse(BaseModel):
+    """Data for one crash // Sensor Data, No video //  used for list endpoints"""
+    event_id: str
+    device_id: UUID
+    user_id: str
+    reason: str
+    timestamp_ms: float
+    received_at: datetime
+    name: str | None
+    notes: str | None
+    accelerometer: AccelerometerInfo | None
+    gps: GpsInfo | None
+
+
+class CrashDetailResponse(CrashSummaryResponse):
+    """Data for one crash with all associated data including video."""
+    video: VideoInfo | None
+
+class CrashUpdateRequest(BaseModel):
+    """Crash update"""
+    name: str | None = None
+    notes: str | None = None

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, String, Float, Integer, DateTime
+from sqlalchemy import Column, String, Float, Integer, DateTime, Text
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
 
@@ -24,6 +24,9 @@ class Event(Base):
     reason = Column(String, nullable=False)
     timestamp_ms = Column(Float, nullable=False)
     received_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    # Editable meta-data
+    name = Column(String, nullable=True)   # filename (override)
+    notes = Column(Text, nullable=True)    # notes (text)
 
 
 class VideoUpload(Base):
