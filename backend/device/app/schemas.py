@@ -95,16 +95,16 @@ class VideoInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    file_path: str
     file_size_bytes: int
     uploaded_at: datetime
+    video_url: str
+    thumbnail_url: str | None = None
 
 
 class AccelerometerInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    file_path: str
     sample_count: int
     uploaded_at: datetime
 
@@ -113,7 +113,6 @@ class GpsInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    file_path: str
     sample_count: int
     uploaded_at: datetime
 
