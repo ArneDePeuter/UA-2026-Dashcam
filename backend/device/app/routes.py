@@ -1,21 +1,26 @@
-from fastapi import APIRouter, Depends, HTTPException, Header, status, File, Form, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Header, status, File, Form, UploadFile, status, Request
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
+import os
 
 from app import storage
 from app.db import get_db
 from app.schemas import DeviceCreateRequest, DeviceUpdateRequest, DeviceResponse, DeviceAuthResponse
-from app.crud import create_device, list_devices, get_device_by_id_for_user, update_device, delete_device, get_device_by_api_key
+from app.crud import (create_device, list_devices, get_device_by_id_for_user, update_device, delete_device, get_device_by_api_key,
+                      get_crashes_for_user, get_crashes_with_video_for_user, get_crashes_with_video_for_device,
+                      get_crash_detail, update_crash_metadata, get_event_for_user, get_video_upload_for_event,
+                      _to_crash_summary, _crash_detail)
 from app.auth import CurrentUser
 
 from app.crud import record_accelerometer_upload, record_gps_upload, record_video_upload, upsert_event
 from app.models import Device
 from app.schemas import (AccelerometerUploadRequest, EventMetadataRequest, EventResponse, GpsUploadRequest,
-    SensorUploadResponse, VideoUploadResponse )
+    SensorUploadResponse, VideoUploadResponse, CrashSummaryResponse, CrashDetailResponse, CrashUpdateRequest )
 
 
-router = APIRouter(tags=["Devices"])
-
+router = APIRouter(prefix="/devices", tags=["Devices"])
+router_backend = APIRouter(prefix="/backend", tags=["Backend"])
 
 @router.post("/", response_model=DeviceResponse, status_code=status.HTTP_201_CREATED)
 async def add_device(
@@ -87,7 +92,7 @@ _MAX_VIDEO_BYTES = 500 * 1024 * 1024
 
 
 async def _resolve_device(
-        x_api_key: str = Header(...),
+    x_api_key: str = Header(...),
     db: AsyncSession = Depends(get_db)) -> Device:
     device = await get_device_by_api_key(db, x_api_key)
     if device is None:
@@ -98,7 +103,7 @@ async def _resolve_device(
     return device
 
 
-@router.post("/events", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
+@router_backend.post("/events", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
 async def upload_event_metadata(
     payload: EventMetadataRequest,
     device: Device = Depends(_resolve_device),
@@ -110,11 +115,13 @@ async def upload_event_metadata(
         user_id=device.user_id,
         reason=payload.reason,
         timestamp_ms=payload.timestamp_ms,
+        name=payload.name,
+        notes=payload.notes,
     )
     return event
 
 
-@router.post("/video", response_model=VideoUploadResponse, status_code=status.HTTP_201_CREATED)
+@router_backend.post("/video", response_model=VideoUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_video(
     event_id: str = Form(...),
     file: UploadFile = File(...),
@@ -135,9 +142,10 @@ async def upload_video(
     if len(content) == 0:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
-    file_path, file_size = await storage.save_video(
-        str(device.device_id), event_id, content
-    )
+    device_id_str = str(device.device_id)
+    file_path, file_size = await storage.save_video(str(device.device_id), event_id, content)
+    # Try thumbnail extraction, a failure doesn't block upload though.
+    thumbnail_path = await storage.save_thumbnail(device_id_str, event_id, content)
 
     record = await record_video_upload(
         db,
@@ -145,11 +153,12 @@ async def upload_video(
         device_id=device.device_id,
         file_path=file_path,
         file_size_bytes=file_size,
+        thumbnail_path=thumbnail_path,
     )
     return record
 
 
-@router.post("/accelerometer", response_model=SensorUploadResponse, status_code=status.HTTP_201_CREATED)
+@router_backend.post("/accelerometer", response_model=SensorUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_accelerometer(
     payload: AccelerometerUploadRequest,
     device: Device = Depends(_resolve_device),
@@ -157,9 +166,7 @@ async def upload_accelerometer(
 ) -> SensorUploadResponse:
     data = [s.model_dump() for s in payload.data]
 
-    file_path = await storage.save_accelerometer(
-        str(device.device_id), payload.event_id, data
-    )
+    file_path = await storage.save_accelerometer(str(device.device_id), payload.event_id, data)
 
     record = await record_accelerometer_upload(
         db,
@@ -171,7 +178,7 @@ async def upload_accelerometer(
     return record
 
 
-@router.post("/gps", response_model=SensorUploadResponse, status_code=status.HTTP_201_CREATED)
+@router_backend.post("/gps", response_model=SensorUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_gps(
     payload: GpsUploadRequest,
     device: Device = Depends(_resolve_device),
@@ -179,10 +186,7 @@ async def upload_gps(
 ) -> SensorUploadResponse:
 
     data = [s.model_dump() for s in payload.data]
-
-    file_path = await storage.save_gps(
-        str(device.device_id), payload.event_id, data
-    )
+    file_path = await storage.save_gps(str(device.device_id), payload.event_id, data)
 
     record = await record_gps_upload(
         db,
@@ -192,3 +196,125 @@ async def upload_gps(
         sample_count=len(data),
     )
     return record
+
+
+@router_backend.get("/crashes", response_model=list[CrashSummaryResponse], summary="All crashes across all devices (no video)")
+async def list_crashes(
+        user: CurrentUser,
+        db: AsyncSession = Depends(get_db),
+):
+    """
+    Returns every recorded crash for the authenticated user, across all their devices.
+    Supplies Sensor metadata (accelerometer, GPS) where available; video is excluded.
+    """
+    events, accel_map, gps_map = await get_crashes_for_user(db, user.sub)
+    return [_to_crash_summary(e, accel_map, gps_map) for e in events]
+
+
+@router_backend.get("/videos", response_model=list[CrashDetailResponse], summary="All crashes that have a video, across all devices")
+async def list_videos(
+        request: Request,
+        user: CurrentUser,
+        db: AsyncSession = Depends(get_db),
+):
+    """
+    Returns every crash that has an associated video upload, across all devices, including GPS and accelerometer metadata if present.
+    """
+    events, accel_map, gps_map, video_map = await get_crashes_with_video_for_user(db, user.sub)
+    return [_crash_detail(e, accel_map, gps_map, video_map, request) for e in events]
+
+
+@router_backend.get("/crashes/{device_id}/{event_id}", response_model=CrashDetailResponse, summary="Full detail for a single crash")
+async def get_crash(
+    device_id: UUID,
+    event_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    """Returns complete information for one crash event on a specific device."""
+    result = await get_crash_detail(db, event_id, device_id, user.sub)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Crash not found")
+    event, accel_map, gps_map, video_map = result
+    return _crash_detail(event, accel_map, gps_map, video_map, request)
+
+
+@router_backend.get("/crashes/{device_id}/{event_id}/video", summary="Download the video file for a crash", name="download_crash_video")
+async def download_crash_video(
+        device_id: UUID,
+        event_id: str,
+        user: CurrentUser,
+        db: AsyncSession = Depends(get_db),
+):
+    """
+    Streams the MP4 video file associated with the given crash event. Returns 404 if the crash does not exist,
+    does not belong to the user or has no video upload recorded.
+    """
+    video = await get_video_upload_for_event(db, event_id, device_id, user.sub)
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    if not os.path.exists(video.file_path):
+        raise HTTPException(status_code=404, detail="Video file missing from storage")
+    return FileResponse(
+        path=video.file_path,
+        media_type="video/mp4",
+        filename=f"{event_id}.mp4",
+    )
+
+@router_backend.get("/crashes/{device_id}/{event_id}/thumbnail", summary="Thumbnail image for a crash video", name="get_crash_thumbnail")
+async def get_crash_thumbnail(
+    device_id: UUID,
+    event_id: str,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    """Returns JPEG thumbnail which is automatically extracted from the first frame of the video (upon upoload)"""
+    video = await get_video_upload_for_event(db, event_id, device_id, user.sub)
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    if not video.thumbnail_path or not os.path.exists(video.thumbnail_path):
+        raise HTTPException(status_code=404, detail="Thumbnail not available")
+    return FileResponse(
+        path=video.thumbnail_path,
+        media_type="image/jpeg",
+        filename=f"{event_id}_thumbnail.jpg",
+    )
+
+
+@router_backend.put("/crashes/{device_id}/{event_id}", response_model=EventResponse, summary="Update name and/or notes on a crash")
+async def patch_crash(
+        device_id: UUID,
+        event_id: str,
+        payload: CrashUpdateRequest,
+        user: CurrentUser,
+        db: AsyncSession = Depends(get_db),
+):
+    """
+    Allows to add/change name and/or notes of an event.
+    """
+    event = await get_event_for_user(db, event_id, device_id, user.sub)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Crash not found")
+    return await update_crash_metadata(db, event, payload.name, payload.notes)
+
+
+@router_backend.get("/{device_id}/videos", response_model=list[CrashDetailResponse], summary="All crashes with a video for a single device")
+async def list_device_videos(
+        device_id: UUID,
+        request: Request,
+        user: CurrentUser,
+        db: AsyncSession = Depends(get_db),
+):
+    """
+    Same as `GET /devices/videos` but scoped to a single device. Returns 404 if the device does not belong to the authenticated user.
+    """
+    device = await get_device_by_id_for_user(db, str(device_id), user.sub)
+    if device is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+    events, accel_map, gps_map, video_map = await get_crashes_with_video_for_device(
+        db, str(device_id), user.sub
+    )
+    return [_crash_detail(e, accel_map, gps_map, video_map, request) for e in events]
+
+

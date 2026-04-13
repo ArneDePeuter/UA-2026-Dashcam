@@ -16,25 +16,15 @@ Directory layout on disk:
                 gps.json
 
 
-### Helpful Commands (for windows)
+## API
 
-> Create a new device
-`` curl.exe -X POST http://localhost/api/devices/ -H 'Authorization: Bearer <<<yourtoken>>>' -H 'Content-Type: application/json' -d '{\"name\": \"My Dashcam\"}'     ``
+See full api documentation at "http://localhost/api/docs"
 
-> Upload a video
-``curl.exe -X POST http://localhost/api/devices/video -H "x-api-key: <<device>>" -F "event_id=evt-001" -F "file=@yeah.mp4"``
 
-> Upload an event
-``curl.exe -X POST http://localhost/api/devices/events -H "x-api-key: <<device>>" -H "Content-Type: application/json" -d '{\"event_id\": \"evt-001\", \"reason\": \"hard_brake\", \"timestamp_ms\": 1700000000000}'``
+## Bonus scripts
 
-> Upload an accelorometer
-``curl.exe -X POST http://localhost/api/devices/accelerometer `
-  -H "x-api-key: <<device>>" `
-  -H "Content-Type: application/json" `
-  -d '{\"event_id\": \"evt-001\", \"data\": [{\"timestamp_ms\": 1700000000000, \"ax\": 0.1, \"ay\": -0.2, \"az\": 9.8}]}'``
+'test_backend.py' can be used to test or populate the database & storage with dummy data. 
+(Or both depending on what functions are commented out)
 
-> Upload an gps
-``curl.exe -X POST http://localhost/api/devices/gps `
-  -H "x-api-key: <<device>>" `
-  -H "Content-Type: application/json" `
-  -d '{\"event_id\": \"evt-001\", \"data\": [{\"timestamp_ms\": 1700000000000, \"longitude\": 4.8357, \"latitude\": 50.8503}]}'``
+To run it, you need to provide it with a valid AUTH token and API Base.
+The API Base "http://device:8000" can be used if you execute it within the docker thing.
