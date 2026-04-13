@@ -30,11 +30,16 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
  * Parses the response body and throws a descriptive error for non-2xx statuses.
  * Tries to read `detail` from the JSON body (FastAPI convention),
  * falls back to the HTTP status text when the body is not JSON.
+ * Returns undefined for 204 No Content responses (e.g. DELETE endpoints).
  */
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail ?? 'Request failed');
+  }
+
+  if (res.status === 204 || res.headers.get('content-length') === '0') {
+    return undefined as T;
   }
 
   return await res.json() as Promise<T>;
@@ -87,9 +92,9 @@ export function createApiClient(getToken: GetToken) {
     }
 
     const res = await fetch(`${BASE_URL}${path}`, {
-      method:  options.method ?? 'GET',
+      method: options.method ?? 'GET',
       headers,
-      body:    options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
 
     return handleResponse<T>(res);

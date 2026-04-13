@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Clock, Cpu, Copy, Check } from 'lucide-react';
 
-import { fetchDevices, fetchVideos } from '../lib/api';
+import { fetchDevices, fetchVideosForDevice } from '../lib/api';
 import { useApiClient } from '../hooks/useApiClient';
 import { useAsync } from '../hooks/useAsync';
 import { StatCard } from '../components/ui/StatCard';
 import { RecordingsTable } from '../components/ui/RecordingsTable';
 import { LoadingScreen } from '../components/ui/LoadingScreen';
 import type { Device } from '../types/deviceTypes';
-import type { Video } from '../types/videoTypes';
+import type { CrashDetail } from '../types/videoTypes';
 import styles from './DeviceDashboard.module.css';
 
 
@@ -17,12 +17,6 @@ import styles from './DeviceDashboard.module.css';
 
 /** Number of recent recordings shown in the preview table. */
 const RECENT_LIMIT = 5;
-
-/**
- * Upper bound for the video fetch used on this page.
- * In a real API this would be filtered server-side by device_id instead.
- */
-const VIDEO_FETCH_LIMIT = 1000;
 
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -79,12 +73,10 @@ function ApiKeyChip({ apiKey }: ApiKeyChipProps) {
 /**
  * Device dashboard page — shows stats and recent recordings for a single device.
  *
- * Fetches both the device list and all videos in parallel.
+ * Fetches both the device list and this device's videos in parallel.
  * The device is looked up client-side from the list by the :deviceId URL param.
- *
- * NOTE: Mock videos don't carry a device_id field, so all videos are shown.
- * When the real API returns device_id on videos, replace the client-side
- * approach with a server-side filter: fetchVideos(client, 0, limit, { deviceId }).
+ * Videos are fetched server-side via GET /backend/{device_id}/videos so only
+ * this device's events are returned.
  */
 export default function DeviceDashboard() {
   const { deviceId } = useParams<{ deviceId: string }>();
@@ -94,7 +86,9 @@ export default function DeviceDashboard() {
   const { data, loading } = useAsync(
     () => Promise.all([
       fetchDevices(client),
-      fetchVideos(client, 0, VIDEO_FETCH_LIMIT),
+      deviceId
+        ? fetchVideosForDevice(client, deviceId)
+        : Promise.resolve({ videos: [], total: 0 }),
     ]),
     [deviceId],
   );
@@ -114,10 +108,7 @@ export default function DeviceDashboard() {
     );
   }
 
-  // TODO: filter server-side once the API exposes device_id on Video.
-  const videos: Video[]  = videoData.videos;
-  const crashCount       = videos.filter(v => v.trigger === 'crash').length;
-  const voiceCount       = videos.filter(v => v.trigger === 'voice').length;
+  const videos: CrashDetail[] = videoData.videos;
 
   return (
     <div className={styles.root}>
@@ -150,9 +141,20 @@ export default function DeviceDashboard() {
 
       {/* STATS */}
       <div className={styles.stats}>
-        <StatCard label="TOTAL RECORDINGS" value={videos.length} />
-        <StatCard label="CRASH DETECTED"   value={crashCount} valueColor="var(--red)" />
-        <StatCard label="VOICE TRIGGERED"  value={voiceCount} valueColor="var(--yellow)" />
+        <StatCard
+          label="TOTAL RECORDINGS"
+          value={videos.length}
+        />
+        <StatCard
+          label="CRASH DETECTED"
+          value={videos.filter(v => v.reason === 'crash').length}
+          valueColor="var(--red)"
+        />
+        <StatCard
+          label="VOICE TRIGGERED"
+          value={videos.filter(v => v.reason === 'voice').length}
+          valueColor="var(--yellow)"
+        />
       </div>
 
       {/* RECENT RECORDINGS */}
