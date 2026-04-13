@@ -1,7 +1,5 @@
 import { AlertTriangle, Mic, type LucideIcon } from 'lucide-react';
 
-import type { Trigger } from '../../types/videoTypes';
-
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -17,22 +15,27 @@ export interface TriggerMeta {
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 /**
- * Full-length trigger labels used in tables and detail views.
- * Single source of truth — previously duplicated across 4 page components.
- *
+ * Full-length trigger labels for the two known reason values.
  * Kept in a separate file from TriggerBadge.tsx so non-component imports
  * don't trigger the react-refresh/only-export-components ESLint warning.
  */
-export const TRIGGER_META: Record<Trigger, TriggerMeta> = {
-  crash: { icon: AlertTriangle, label: 'CRASH DETECTED', color: 'var(--red)' },
+const KNOWN_REASONS: Record<string, TriggerMeta> = {
+  crash: { icon: AlertTriangle, label: 'CRASH DETECTED', color: 'var(--red)'    },
   voice: { icon: Mic,           label: 'VOICE TRIGGER',  color: 'var(--yellow)' },
 };
 
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
 /**
- * Short trigger labels used in the video grid cards where space is limited.
- * ("CRASH" instead of "CRASH DETECTED", "VOICE" instead of "VOICE TRIGGER")
+ * Returns display metadata for a backend reason string.
+ * Recognises the known values "crash" and "voice" with their original icons
+ * and colours. Any other reason falls back to the crash icon in red.
  */
-export const TRIGGER_META_SHORT: Record<Trigger, TriggerMeta> = {
-  crash: { icon: AlertTriangle, label: 'CRASH', color: 'var(--red)' },
-  voice: { icon: Mic,           label: 'VOICE', color: 'var(--yellow)' },
-};
+export function getReasonMeta(reason: string): TriggerMeta {
+  return KNOWN_REASONS[reason.toLowerCase()] ?? {
+    icon:  AlertTriangle,
+    label: reason.toUpperCase(),
+    color: 'var(--red)',
+  };
+}

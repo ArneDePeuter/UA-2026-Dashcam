@@ -1,37 +1,23 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, MapPin, Gauge, Activity, Clock, Trash2, ExternalLink,
-  Pencil, Check, X,
+  ArrowLeft, MapPin, Activity, Clock, Gauge,
+  ExternalLink, Pencil, Check, X,
 } from 'lucide-react';
 
-import { fetchVideo, deleteVideo, updateVideo } from '../lib/api';
+import { fetchVideo, updateVideo } from '../lib/api';
 import { useApiClient } from '../hooks/useApiClient';
 import { useAsync } from '../hooks/useAsync';
-import { TRIGGER_META } from '../components/ui/triggerMeta';
+import { TriggerBadge } from '../components/ui/TriggerBadge';
 import { LoadingScreen } from '../components/ui/LoadingScreen';
-import type { Video } from '../types/videoTypes';
 import styles from './VideoDetail.module.css';
 
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function calcAccelMagnitude(v: Video): number | null {
-  if (v.accel_x == null || v.accel_y == null || v.accel_z == null) {
-    return null;
-  }
-  return Math.sqrt(v.accel_x ** 2 + v.accel_y ** 2 + v.accel_z ** 2);
-}
-
-function severityLabel(g: number): string {
-  if (g < 1.5) return 'LOW';
-  if (g < 3)   return 'MODERATE';
-  return 'HIGH';
-}
-
-function formatAccel(val: number | null): string | null {
-  if (val == null) return null;
-  return `${val.toFixed(3)} g`;
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 
@@ -76,23 +62,26 @@ function Panel({ icon, title, children }: PanelProps) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function VideoDetail() {
-  const { id } = useParams<{ id: string }>();
+  const { deviceId, eventId } = useParams<{ deviceId: string; eventId: string }>();
   const navigate = useNavigate();
-  const client = useApiClient();
+  const client   = useApiClient();
 
   const [reload, setReload] = useState(0);
 
   const { data: video, loading } = useAsync(
-    () => (id ? fetchVideo(client, id) : Promise.reject(new Error('No id'))),
-    [id, reload],
+    () => (deviceId && eventId
+        ? fetchVideo(client, deviceId, eventId)
+        : Promise.reject(new Error('Missing route params'))
+    ),
+    [deviceId, eventId, reload],
   );
 
-  // ── Filename editing ────────────────────────────────────────────────────────
+  // ── Name editing ────────────────────────────────────────────────────────────
   const [editingFilename, setEditingFilename] = useState(false);
-  const [filenameDraft, setFilenameDraft] = useState('');
+  const [filenameDraft, setFilenameDraft]     = useState('');
 
   function startEditFilename() {
-    setFilenameDraft(video?.filename ?? '');
+    setFilenameDraft(video?.name ?? '');
     setEditingFilename(true);
   }
 
@@ -101,10 +90,10 @@ export default function VideoDetail() {
   }
 
   async function confirmEditFilename() {
-    if (!id) {
+    if (!deviceId || !eventId) {
       return;
     }
-    await updateVideo(client, id, { filename: filenameDraft.trim() });
+    await updateVideo(client, deviceId, eventId, { name: filenameDraft.trim() || null });
     setEditingFilename(false);
     setReload(n => n + 1);
   }
@@ -118,9 +107,9 @@ export default function VideoDetail() {
     }
   }
 
-  // ── Notes editing ────────────────────────────────────────────────────────
+  // ── Notes editing ────────────────────────────────────────────────────────────
   const [editingNotes, setEditingNotes] = useState(false);
-  const [notesDraft, setNotesDraft]   = useState('');
+  const [notesDraft, setNotesDraft]     = useState('');
 
   function startEditNotes() {
     setNotesDraft(video?.notes ?? '');
@@ -130,10 +119,10 @@ export default function VideoDetail() {
   function cancelEditNotes() { setEditingNotes(false); }
 
   async function confirmEditNotes() {
-    if (!id) {
+    if (!deviceId || !eventId) {
       return;
     }
-    await updateVideo(client, id, { notes: notesDraft.trim() || null });
+    await updateVideo(client, deviceId, eventId, { notes: notesDraft.trim() || null });
     setEditingNotes(false);
     setReload(n => n + 1);
   }
@@ -147,24 +136,12 @@ export default function VideoDetail() {
     }
   }
 
-  // ── Delete ───────────────────────────────────────────────────────────────
-  async function handleDelete() {
-    if (!id || !confirm('Permanently delete this recording?')) {
-      return;
-    }
-    await deleteVideo(client, id);
-    navigate('/videos');
-  }
-
   if (loading) {
-    return <LoadingScreen/>;
+    return <LoadingScreen />;
   }
   if (!video) {
-    return <LoadingScreen message="Recording not found."/>;
+    return <LoadingScreen message="Recording not found." />;
   }
-
-  const { icon: Icon, label, color } = TRIGGER_META[video.trigger];
-  const accelMag = calcAccelMagnitude(video);
 
   return (
     <div className={styles.root}>
@@ -176,21 +153,10 @@ export default function VideoDetail() {
           BACK
         </button>
 
-        <div
-          className={styles.trigger}
-          style={{ '--c': color } as React.CSSProperties}
-        >
-          <Icon size={14} />
-          {label}
-        </div>
-
-        <button className={styles.deleteBtn} onClick={handleDelete}>
-          <Trash2 size={14} />
-          DELETE
-        </button>
+        <TriggerBadge reason={video.reason} className={styles.trigger} />
       </div>
 
-      {/* HEADER — editable filename */}
+      {/* HEADER — editable name */}
       <div className={styles.headerRow}>
         {editingFilename ? (
           <div className={styles.filenameEditRow}>
@@ -199,7 +165,7 @@ export default function VideoDetail() {
               value={filenameDraft}
               onChange={e => setFilenameDraft(e.target.value)}
               onKeyDown={handleTitleKeyDown}
-              placeholder={video.filename}
+              placeholder={video.event_id}
               autoFocus
             />
             <button
@@ -220,7 +186,7 @@ export default function VideoDetail() {
         ) : (
           <div className={styles.filenameRow}>
             <h1 className={styles.filename}>
-              {video.filename}
+              {video.name ?? video.event_id}
             </h1>
             <button
               className={styles.editIconBtn}
@@ -234,8 +200,8 @@ export default function VideoDetail() {
       </div>
 
       <p className={styles.recorded}>
-        Recorded {new Date(video.recorded_at).toLocaleString()} ·{' '}
-        Uploaded {new Date(video.created_at).toLocaleString()}
+        Recorded {new Date(video.timestamp_ms).toLocaleString()} ·{' '}
+        Uploaded {new Date(video.received_at).toLocaleString()}
       </p>
 
       <div className={styles.layout}>
@@ -243,11 +209,11 @@ export default function VideoDetail() {
         {/* VIDEO PLAYER COLUMN */}
         <div className={styles.playerCol}>
           <div className={styles.player}>
-            {video.stream_url ? (
+            {video.video ? (
               <video
                 className={styles.video}
                 controls
-                src={video.stream_url}
+                src={video.video.video_url}
                 preload="metadata"
               />
             ) : (
@@ -258,9 +224,9 @@ export default function VideoDetail() {
             )}
           </div>
 
-          {video.stream_url && (
+          {video.video && (
             <a
-              href={video.stream_url}
+              href={video.video.video_url}
               target="_blank"
               rel="noreferrer"
               className={styles.downloadBtn}
@@ -325,64 +291,71 @@ export default function VideoDetail() {
         <div className={styles.infoCol}>
 
           <Panel icon={<Clock size={13} />} title="EVENT DATA">
-            <DataRow label="VIDEO ID" value={video.video_id} />
-            <DataRow label="FILENAME" value={video.filename} />
-            <DataRow label="TRIGGER"  value={video.trigger.toUpperCase()} />
             <DataRow
-              label="DURATION"
-              value={video.duration_seconds != null
-                ? `${video.duration_seconds.toFixed(1)}s`
-                : null
-              }
+              label="EVENT ID"
+              value={video.event_id}
             />
-          </Panel>
-
-          <Panel icon={<MapPin size={13} />} title="LOCATION">
-            <DataRow label="LATITUDE"  value={video.latitude?.toFixed(6)} />
-            <DataRow label="LONGITUDE" value={video.longitude?.toFixed(6)} />
-
-            {video.latitude != null && video.longitude != null && (
-              <a
-                className={styles.mapsLink}
-                href={`https://www.openstreetmap.org/?mlat=${video.latitude}&mlon=${video.longitude}&zoom=16`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ExternalLink size={11} />
-                VIEW ON MAP
-              </a>
+            <DataRow
+              label="DEVICE ID"
+              value={video.device_id}
+            />
+            <DataRow
+              label="REASON"
+              value={video.reason.toUpperCase()}
+            />
+            {video.video && (
+              <DataRow
+                label="FILE SIZE"
+                value={formatBytes(video.video.file_size_bytes)}
+              />
             )}
           </Panel>
 
-          <Panel icon={<Gauge size={13} />} title="MOTION DATA">
+          <Panel icon={<MapPin size={13} />} title="LOCATION">
             <DataRow
-              label="SPEED"
-              value={video.speed_kmh != null
-                ? `${Math.round(video.speed_kmh)} km/h`
+              label="GPS"
+              value={video.gps
+                ? `${video.gps.sample_count} samples recorded`
                 : null
               }
             />
-            <DataRow label="ACCEL X"   value={formatAccel(video.accel_x)} />
-            <DataRow label="ACCEL Y"   value={formatAccel(video.accel_y)} />
-            <DataRow label="ACCEL Z"   value={formatAccel(video.accel_z)} />
-            <DataRow
-              label="MAGNITUDE"
-              value={accelMag != null ? `${accelMag.toFixed(2)} g` : null}
-            />
+            {video.gps && (
+              <DataRow
+                label="UPLOADED"
+                value={new Date(video.gps.uploaded_at).toLocaleString()}
+                mono={false}
+              />
+            )}
           </Panel>
 
-          {accelMag != null && (
-            <Panel icon={<Activity size={13} />} title="IMPACT SEVERITY">
-              <div className={styles.severityBar}>
-                <div
-                  className={styles.severityFill}
-                  style={{ width: `${Math.min(100, (accelMag / 5) * 100)}%` }}
-                />
-              </div>
+          <Panel icon={<Gauge size={13} />} title="ACCELEROMETER">
+            <DataRow
+              label="SAMPLES"
+              value={video.accelerometer
+                ? String(video.accelerometer.sample_count)
+                : null
+              }
+            />
+            {video.accelerometer && (
+              <DataRow
+                label="UPLOADED"
+                value={new Date(video.accelerometer.uploaded_at).toLocaleString()}
+                mono={false}
+              />
+            )}
+          </Panel>
 
-              <div className={styles.severityLabel}>
-                {severityLabel(accelMag)} — {accelMag.toFixed(2)} g
-              </div>
+          {video.video && (
+            <Panel icon={<Activity size={13} />} title="VIDEO">
+              <DataRow
+                label="SIZE"
+                value={formatBytes(video.video.file_size_bytes)}
+              />
+              <DataRow
+                label="UPLOADED"
+                value={new Date(video.video.uploaded_at).toLocaleString()}
+                mono={false}
+              />
             </Panel>
           )}
 

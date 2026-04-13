@@ -1,20 +1,15 @@
 import React from 'react';
 
-import { TRIGGER_META, TRIGGER_META_SHORT } from './triggerMeta';
-import type { Trigger } from '../../types/videoTypes';
+import { getReasonMeta } from './triggerMeta';
 import styles from './TriggerBadge.module.css';
 
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface TriggerBadgeProps {
-  trigger: Trigger;
-  /**
-   * When true, uses the short label variant ("CRASH" instead of "CRASH DETECTED").
-   * Intended for compact grid cards where horizontal space is limited.
-   * Defaults to false.
-   */
-  short?: boolean;
+  /** Reason string from the backend — "crash" and "voice" get their original
+   *  icons and colours; any other value falls back to the crash icon in red. */
+  reason: string;
   /** Optional extra class merged onto the root element. */
   className?: string;
 }
@@ -32,9 +27,8 @@ interface TriggerBadgeProps {
  * defined here, so this file only exports a component and satisfies the
  * react-refresh/only-export-components ESLint rule.
  */
-export function TriggerBadge({ trigger, short = false, className }: TriggerBadgeProps) {
-  const meta = short ? TRIGGER_META_SHORT[trigger] : TRIGGER_META[trigger];
-  const { icon: Icon, label, color } = meta;
+export function TriggerBadge({ reason, className }: TriggerBadgeProps) {
+  const { icon: Icon, label, color } = getReasonMeta(reason);
 
   return (
     <span
