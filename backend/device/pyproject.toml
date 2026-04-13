@@ -7,8 +7,10 @@ requires-python = ">=3.11"
 dependencies = [
     "asyncpg>=0.30.0",
     "authlib>=1.6.9",
+    "av>=14.0.0",
     "fastapi>=0.115.12",
     "httpx>=0.28.1",
+    "Pillow>=11.0.0",
     "pydantic>=2.11.3",
     "sqlalchemy>=2.0.40",
     "uvicorn>=0.34.2",

@@ -53,7 +53,7 @@ services:
         condition: service_healthy
     environment:
       - DATABASE_URL=postgresql+asyncpg://${PGRES_USER:?Postgres user is required}:${PGRES_PWD:?Postgres password is required}@db:5432/device
-      - ROOT_PATH=/api/devices
+      - ROOT_PATH=/api
       - DOMAIN=${DOMAIN:?Auth0 domain is required}
       - AUDIENCE=${AUDIENCE:?Auth0 audience is required}
     restart: always
@@ -65,9 +65,11 @@ services:
       start_period: 10s
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.device.rule=PathPrefix(`/api/devices`)"
+      - "traefik.http.routers.device.rule=PathPrefix(`/api`)"
       - "traefik.http.routers.device.entrypoints=web"
       - "traefik.http.services.device.loadbalancer.server.port=8000"
+      - "traefik.http.middlewares.strip-api.stripprefix.prefixes=/api"
+      - "traefik.http.routers.device.middlewares=strip-api"
 
   # for demo purpose only, so we have https in local development without setting up certs
   # op run --env-file=.env -- docker compose up -d --build --remove-orphans

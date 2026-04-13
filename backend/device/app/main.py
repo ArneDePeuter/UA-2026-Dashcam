@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import os
 
 from app.db import Base, engine
-from app.routes import router
+from app.routes import router, router_backend
 
 
 @asynccontextmanager
@@ -33,6 +33,7 @@ async def health_check():
 
 
 app.include_router(router)
+app.include_router(router_backend)
 
 from fastapi.middleware.cors import CORSMiddleware
 app.add_middleware(
