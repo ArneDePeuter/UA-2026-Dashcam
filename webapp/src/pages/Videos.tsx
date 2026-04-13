@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play } from 'lucide-react';
 
@@ -26,6 +26,43 @@ const FETCH_LIMIT = 200;
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+
+// ── AuthImg ───────────────────────────────────────────────────────────────────
+
+/**
+ * Fetches an image that sits behind auth and renders it via a blob URL.
+ * A plain <img src={apiUrl}> would receive a 401 because browsers cannot
+ * attach an Authorization header to image requests.
+ */
+function AuthImg({ src, className, style }: { src: string; className?: string; style?: React.CSSProperties }) {
+  const client = useApiClient();
+  const base = import.meta.env.VITE_API_BASE_URL as string;
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const url = new URL(src);
+    let path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) : url.pathname;
+    const thumbnailPath= path + url.search;
+
+    client.requestBlob(thumbnailPath).then(url => {
+      if (!cancelled) {
+        setBlobUrl(url);
+      }
+    }).catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (blobUrl) {
+        URL.revokeObjectURL(blobUrl);
+      }
+    };
+  }, [src]);
+
+  if (!blobUrl) return null;
+  return <img src={blobUrl} alt="thumbnail" className={className} style={style} />;
 }
 
 
@@ -86,16 +123,10 @@ export default function Videos() {
             >
               {/* THUMBNAIL */}
               <div className={styles.thumb}>
-                {v.video?.thumbnail_url ? (
-                  <img
-                    src={v.video.thumbnail_url}
-                    alt="thumbnail"
-                    className={styles.thumbBg}
-                    style={{ objectFit: 'cover', width: '100%', height: '100%' }}
-                  />
-                ) : (
-                  <div className={styles.thumbBg} />
-                )}
+                {v.video?.thumbnail_url
+                  ? <AuthImg src={v.video.thumbnail_url} className={styles.thumbBg} style={{ objectFit: 'cover', width: '100%', height: '100%' }} />
+                  : <div className={styles.thumbBg} />
+                }
 
                 <Play size={24} className={styles.playIcon} />
 

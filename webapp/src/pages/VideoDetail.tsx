@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, MapPin, Activity, Clock, Gauge,
@@ -75,6 +75,45 @@ export default function VideoDetail() {
     ),
     [deviceId, eventId, reload],
   );
+
+  // ── Authenticated blob URLs for video and thumbnail ──────────────────────────
+  // <video> and <img> tags cannot send an Authorization header, so we fetch
+  // the binary through the API client and hand the element a local blob URL.
+  const [videoSrc, setVideoSrc] = useState<string | null>(null);
+  const prevVideoUrl = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!video?.video) {
+      setVideoSrc(null);
+      return;
+    }
+
+    const base = import.meta.env.VITE_API_BASE_URL as string;
+    const url = new URL(video.video.video_url);
+    let path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) : url.pathname;
+    const videoPath= path + url.search;
+
+    let cancelled = false;
+
+    async function loadBlobs() {
+      try {
+        const vUrl = await client.requestBlob(videoPath);
+        if (!cancelled) {
+          if (prevVideoUrl.current) {
+            URL.revokeObjectURL(prevVideoUrl.current);
+          }
+          prevVideoUrl.current = vUrl;
+          setVideoSrc(vUrl);
+        }
+      } catch {
+        // video unavailable — leave null so the "no stream" placeholder shows
+      }
+    }
+
+    loadBlobs();
+
+    return () => { cancelled = true; };
+  }, [video?.video?.video_url]);
 
   // ── Name editing ────────────────────────────────────────────────────────────
   const [editingFilename, setEditingFilename] = useState(false);
@@ -209,11 +248,11 @@ export default function VideoDetail() {
         {/* VIDEO PLAYER COLUMN */}
         <div className={styles.playerCol}>
           <div className={styles.player}>
-            {video.video ? (
+            {videoSrc ? (
               <video
                 className={styles.video}
                 controls
-                src={video.video.video_url}
+                src={videoSrc}
                 preload="metadata"
               />
             ) : (
@@ -234,7 +273,7 @@ export default function VideoDetail() {
               <ExternalLink size={13} />
               OPEN ORIGINAL FILE
             </a>
-          )}
+            )}
 
           {/* NOTES — editable */}
           <div className={styles.notes}>
@@ -291,23 +330,11 @@ export default function VideoDetail() {
         <div className={styles.infoCol}>
 
           <Panel icon={<Clock size={13} />} title="EVENT DATA">
-            <DataRow
-              label="EVENT ID"
-              value={video.event_id}
-            />
-            <DataRow
-              label="DEVICE ID"
-              value={video.device_id}
-            />
-            <DataRow
-              label="REASON"
-              value={video.reason.toUpperCase()}
-            />
+            <DataRow label="EVENT ID"  value={video.event_id} />
+            <DataRow label="DEVICE ID" value={video.device_id} />
+            <DataRow label="REASON"    value={video.reason.toUpperCase()} />
             {video.video && (
-              <DataRow
-                label="FILE SIZE"
-                value={formatBytes(video.video.file_size_bytes)}
-              />
+              <DataRow label="FILE SIZE" value={formatBytes(video.video.file_size_bytes)} />
             )}
           </Panel>
 
@@ -347,10 +374,7 @@ export default function VideoDetail() {
 
           {video.video && (
             <Panel icon={<Activity size={13} />} title="VIDEO">
-              <DataRow
-                label="SIZE"
-                value={formatBytes(video.video.file_size_bytes)}
-              />
+              <DataRow label="SIZE"     value={formatBytes(video.video.file_size_bytes)} />
               <DataRow
                 label="UPLOADED"
                 value={new Date(video.video.uploaded_at).toLocaleString()}

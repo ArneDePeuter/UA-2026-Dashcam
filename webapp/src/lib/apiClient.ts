@@ -92,15 +92,43 @@ export function createApiClient(getToken: GetToken) {
     }
 
     const res = await fetch(`${BASE_URL}${path}`, {
-      method: options.method ?? 'GET',
+      method:  options.method ?? 'GET',
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:    options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
 
     return handleResponse<T>(res);
   }
 
-  return { request };
+  /**
+   * Executes an authenticated fetch and returns a local object URL for the
+   * binary response body (e.g. video or image files).
+   *
+   * Use this instead of passing the raw API URL to <video> or <img> — those
+   * elements cannot attach an Authorization header, so they would receive a 401.
+   * The caller is responsible for revoking the URL via URL.revokeObjectURL()
+   * when it is no longer needed to avoid memory leaks.
+   *
+   * @param path - API path relative to BASE_URL.
+   * @returns A blob: object URL that can be used as a src attribute.
+   */
+  async function requestBlob(path: string): Promise<string> {
+    const accessToken = await getToken();
+
+    const res = await fetch(`${BASE_URL}${path}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail ?? 'Request failed');
+    }
+
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  return { request, requestBlob };
 }
 
 /** Type of the client returned by createApiClient, for use in prop/parameter types. */
