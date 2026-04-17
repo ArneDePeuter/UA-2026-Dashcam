@@ -13,6 +13,7 @@ services:
         context: ./gps_consumer
       container_name: gps-consumer
       environment:
+        - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/gps
         - MQTT_HOST=mqtt
         - MQTT_PORT=1883
         - PRE_WINDOW_MS=5000
@@ -21,12 +22,15 @@ services:
       restart: always
       depends_on:
         - mqtt
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
 
   acceleration-consumer:
       build:
         context: ./acceleration_consumer
       container_name: acceleration-consumer
       environment:
+        - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/accelerometer
         - MQTT_HOST=mqtt
         - MQTT_PORT=1883
         - PRE_WINDOW_MS=5000
@@ -36,23 +40,29 @@ services:
       restart: always
       depends_on:
         - mqtt
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
 
   crash-consumer:
     build:
       context: ./crash_consumer
     container_name: crash-consumer
     environment:
+      - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/events
       - MQTT_HOST=mqtt
       - MQTT_PORT=1883
     restart: always
     depends_on:
       - mqtt
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   video-recorder:
     build:
       context: ./video_recorder
     container_name: video-recorder
     environment:
+      - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/video
       - MQTT_HOST=mqtt
       - MQTT_PORT=1883
       - CRASH_TOPIC=events/crash
@@ -72,4 +82,6 @@ services:
     depends_on:
       - mqtt
     devices:
-      - /dev/video1:/dev/video0
+      - /dev/video2:/dev/video0
+    extra_hosts:
+        - "host.docker.internal:host-gateway"
