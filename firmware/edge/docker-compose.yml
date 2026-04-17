@@ -8,18 +8,6 @@ services:
     volumes:
       - ./conf/mosquitto.conf:/mosquitto/config/mosquitto.conf
 
-  ntp:
-    image: publicarray/chrony
-    container_name: ntp-server
-    restart: unless-stopped
-    network_mode: host  
-    volumes:
-      - ./conf/chrony.conf:/etc/chrony/chrony.conf:ro
-    cap_add:
-      - SYS_TIME
-    entrypoint: ["chronyd"]
-    command: ["-d", "-f", "/etc/chrony/chrony.conf"]
-
   gps-consumer:
       build:
         context: ./gps_consumer
@@ -84,4 +72,4 @@ services:
     depends_on:
       - mqtt
     devices:
-      - /dev/video2:/dev/video0
+      - /dev/video1:/dev/video0
