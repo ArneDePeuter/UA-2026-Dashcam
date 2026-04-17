@@ -10,6 +10,7 @@ from threading import Thread, Lock
 from typing import Any, Optional
 
 import gi
+import aiohttp
 from aiomqtt import Client, MqttError
 
 gi.require_version("Gst", "1.0")
@@ -25,6 +26,7 @@ Gst.init(None)
 
 @dataclass
 class Config:
+    upload_endpoint: str
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
 
@@ -422,8 +424,44 @@ class VideoRecorderService:
         await self.upload_clip(event, clip_path)
 
     async def upload_clip(self, event: CrashEvent, clip_path: Path) -> None:
-        # TODO: replace with backend upload
         print(f"Crash {event.crash_id}: upload {clip_path}")
+
+        if self.config.x_api_key is None:
+            print("Cannot upload clip without API key")
+            return
+        
+        async with aiohttp.ClientSession() as session:
+            headers = {
+                "x-api-key": self.config.x_api_key
+            }
+
+            try:
+                form = aiohttp.FormData()
+                form.add_field("event_id", str(event.crash_id))
+
+                with clip_path.open("rb") as f:
+                    form.add_field(
+                        "file",
+                        f,
+                        filename=clip_path.name,
+                        content_type="application/octet-stream",
+                    )
+
+                    async with session.post(
+                        self.config.upload_endpoint,
+                        data=form,
+                        headers=headers,
+                    ) as response:
+                        if response.status != 201:
+                            body = await response.text()
+                            print(f"Failed to upload clip: {response.status} {response.reason} - {body}")
+                            return
+
+                print(f"Clip uploaded successfully for crash {event.crash_id}")
+
+            except Exception as e:
+                print(f"Error uploading clip for crash {event.crash_id}: {e}")
+
 
     async def shutdown(self) -> None:
         self.recorder.stop()
@@ -435,6 +473,7 @@ class VideoRecorderService:
 
 async def main() -> None:
     config = Config(
+        upload_endpoint=os.getenv("UPLOAD_ENDPOINT"),
         mqtt_host=os.getenv("MQTT_HOST", "localhost"),
         mqtt_port=int(os.getenv("MQTT_PORT", 1883)),
         crash_topic=os.getenv("CRASH_TOPIC", "events/crash"),
