@@ -1,16 +1,17 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
+import { videoPath } from '../../lib/api';
 import { TriggerBadge } from './TriggerBadge';
-import type { Video } from '../../types/videoTypes';
+import type { CrashDetail } from '../../types/videoTypes';
 import styles from './RecordingsTable.module.css';
 
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface RecordingsTableProps {
-  /** Full list of videos to render (pre-filtered by the caller if needed). */
-  videos: Video[];
+  /** Full list of crash events to render (pre-filtered by the caller if needed). */
+  videos: CrashDetail[];
   /**
    * Maximum number of rows to show. When omitted all rows are rendered.
    * Used by Dashboard and DeviceDashboard to cap at a recent-items preview.
@@ -49,49 +50,49 @@ export function RecordingsTable({ videos, limit, total, onViewAll }: RecordingsT
     <>
       <table className={styles.table}>
         <thead>
-          <tr>
-            <th>TRIGGER</th>
-            <th>DATE / TIME</th>
-            <th>SPEED</th>
-            <th>FILE</th>
-            <th />
-          </tr>
+        <tr>
+          <th>REASON</th>
+          <th>DATE / TIME</th>
+          <th>NAME / EVENT</th>
+          <th>VIDEO</th>
+          <th />
+        </tr>
         </thead>
 
         <tbody>
-          {rows.map((v) => (
-            <tr
-              key={v.video_id}
-              className={styles.row}
-              onClick={() => navigate(`/videos/${v.video_id}`)}
-            >
-              <td>
-                <TriggerBadge trigger={v.trigger} />
-              </td>
+        {rows.map((v) => (
+          <tr
+            key={`${v.device_id}/${v.event_id}`}
+            className={styles.row}
+            onClick={() => navigate(videoPath(v.device_id, v.event_id))}
+          >
+            <td>
+              <TriggerBadge reason={v.reason} />
+            </td>
 
-              <td className={styles.mono}>
-                {new Date(v.recorded_at).toLocaleString()}
-              </td>
+            <td className={styles.mono}>
+              {new Date(v.timestamp_ms).toLocaleString()}
+            </td>
 
-              <td className={styles.mono}>
-                {v.speed_kmh != null
-                  ? `${Math.round(v.speed_kmh)} km/h`
-                  : <span className={styles.faint}>—</span>
-                }
-              </td>
+            <td className={`${styles.mono} ${styles.filename}`}>
+              {v.name ?? v.event_id}
+            </td>
 
-              <td className={`${styles.mono} ${styles.filename}`}>
-                {v.filename}
-              </td>
+            <td className={styles.mono}>
+              {v.video
+                ? <span style={{ color: 'var(--green)' }}>YES</span>
+                : <span className={styles.faint}>—</span>
+              }
+            </td>
 
-              <td>
-                <button className={styles.viewBtn}>
-                  <span>VIEW</span>
-                  <ArrowRight size={10} />
-                </button>
-              </td>
-            </tr>
-          ))}
+            <td>
+              <button className={styles.viewBtn}>
+                <span>VIEW</span>
+                <ArrowRight size={10} />
+              </button>
+            </td>
+          </tr>
+        ))}
         </tbody>
       </table>
 
