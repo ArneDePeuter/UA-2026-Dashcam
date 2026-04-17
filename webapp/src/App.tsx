@@ -34,7 +34,7 @@ function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (!isAuthenticated) {
     return (
-      <Navigate to="/login" replace />
+      <Navigate to="/" replace />
     );
   }
 
@@ -104,7 +104,7 @@ export default function App() {
         />
 
         <Route
-          path="/videos/:id"
+          path="/videos/:deviceId/:eventId"
           element={
             <ProtectedRoute>
               <Layout>

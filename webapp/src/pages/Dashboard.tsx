@@ -48,8 +48,8 @@ export default function Dashboard() {
   }
 
   const { videos, total } = data;
-  const crashCount = videos.filter(v => v.trigger === 'crash').length;
-  const voiceCount = videos.filter(v => v.trigger === 'voice').length;
+  const crashCount = videos.filter(v => v.reason === 'crash').length;
+  const voiceCount = videos.filter(v => v.reason === 'voice').length;
 
   return (
     <div className={styles.root}>
