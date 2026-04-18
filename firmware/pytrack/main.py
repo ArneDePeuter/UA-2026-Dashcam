@@ -10,11 +10,12 @@ from clock import Clock
 
 
 class Config:
-    SSID = 'GDPAP2'
-    PASSWORD = 'geerts0l0'
+    SSID = 'DashcamAP'
+    PASSWORD = 'ChangeThisPass123'
     WIFI_CONFIG = 'dhcp'
 
-    HOST_IP = '192.168.174.72'
+    HOST_IP = '10.42.0.1'
+    NTP_SERVER = 'pool.ntp.org'
 
     MQTT_BROKER = HOST_IP
     MQTT_PORT = 1883
@@ -31,7 +32,7 @@ class SensorNode:
         self.config = config
 
         self.wifi = Wifi(config.SSID, config.PASSWORD, config.WIFI_CONFIG)
-        self.clock = Clock(config.HOST_IP)
+        self.clock = Clock(config.NTP_SERVER)
 
         self.client = None
         self.py = None

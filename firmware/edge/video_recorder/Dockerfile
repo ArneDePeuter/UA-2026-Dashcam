@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y \
     v4l-utils \
     && rm -rf /var/lib/apt/lists/*
 
-RUN /usr/bin/python3 -m pip install --break-system-packages --no-cache-dir aiomqtt
+RUN /usr/bin/python3 -m pip install --break-system-packages --no-cache-dir aiohttp aiomqtt
 
 COPY . /app/
 
