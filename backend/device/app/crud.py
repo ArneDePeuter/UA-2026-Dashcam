@@ -11,7 +11,8 @@ from uuid import UUID
 from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.models import AccelerometerUpload, Event, GpsUpload, VideoUpload
-from app.schemas import CrashSummaryResponse, CrashDetailResponse, AccelerometerInfo, GpsInfo, VideoInfo
+from app.schemas import CrashSummaryResponse, CrashDetailResponse, AccelerometerInfo, GpsInfo, VideoInfo, \
+    AccelerometerInfoWithData, AccelerometerSampleOut, GpsInfoWithData, GpsSampleOut, CrashDetailWithSensorDataResponse
 from app import storage as _storage
 
 
@@ -247,6 +248,79 @@ def _crash_detail(event: Event, accel_map: dict, gps_map: dict, video_map: dict,
         notes=event.notes,
         accelerometer=AccelerometerInfo.model_validate(accel) if accel else None,
         gps=GpsInfo.model_validate(gps) if gps else None,
+        video=_build_video_info(event, video, request),
+    )
+
+
+def _crash_detail_with_sensor_data(
+    event: Event,
+    accel_map: dict,
+    gps_map: dict,
+    video_map: dict,
+    request: Request,
+    accel_data: list[dict] | None,
+    gps_data: list[dict] | None,
+) -> CrashDetailWithSensorDataResponse:
+    """Build a :class:`CrashDetailWithSensorDataResponse` that embeds the raw
+    accelerometer and GPS sample arrays alongside the standard metadata fields.
+
+    Called exclusively by the single-crash GET endpoint.  The ``accel_data``
+    and ``gps_data`` parameters are the parsed JSON arrays returned by
+    :func:`storage.load_accelerometer` / :func:`storage.load_gps`; pass
+    ``None`` when a sensor file is absent or unreadable.
+
+    :param event:       ORM Event row for this crash.
+    :param accel_map:   Mapping of ``(event_id, device_id)`` → AccelerometerUpload.
+    :param gps_map:     Mapping of ``(event_id, device_id)`` → GpsUpload.
+    :param video_map:   Mapping of ``(event_id, device_id)`` → VideoUpload.
+    :param request:     FastAPI request used to build absolute video/thumbnail URLs.
+    :param accel_data:  List of accelerometer sample dicts, or None.
+    :param gps_data:    List of GPS sample dicts ordered by timestamp_ms, or None.
+    """
+    key = (event.event_id, event.device_id)
+    accel: AccelerometerUpload | None = accel_map.get(key)
+    gps: GpsUpload | None = gps_map.get(key)
+    video: VideoUpload | None = video_map.get(key)
+
+    accel_info: AccelerometerInfoWithData | None = None
+    if accel is not None:
+        accel_samples = (
+            [AccelerometerSampleOut(**s) for s in accel_data]
+            if accel_data is not None
+            else None
+        )
+        accel_info = AccelerometerInfoWithData(
+            id=accel.id,
+            sample_count=accel.sample_count,
+            uploaded_at=accel.uploaded_at,
+            data=accel_samples,
+        )
+
+    gps_info: GpsInfoWithData | None = None
+    if gps is not None:
+        gps_samples = (
+            [GpsSampleOut(**s) for s in gps_data]
+            if gps_data is not None
+            else None
+        )
+        gps_info = GpsInfoWithData(
+            id=gps.id,
+            sample_count=gps.sample_count,
+            uploaded_at=gps.uploaded_at,
+            data=gps_samples,
+        )
+
+    return CrashDetailWithSensorDataResponse(
+        event_id=event.event_id,
+        device_id=event.device_id,
+        user_id=event.user_id,
+        reason=event.reason,
+        timestamp_ms=event.timestamp_ms,
+        received_at=event.received_at,
+        name=event.name,
+        notes=event.notes,
+        accelerometer=accel_info,
+        gps=gps_info,
         video=_build_video_info(event, video, request),
     )
 

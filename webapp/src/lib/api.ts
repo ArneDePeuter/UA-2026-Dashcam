@@ -1,5 +1,5 @@
 import { type ApiClient } from './apiClient';
-import type { CrashDetail, VideoListResponse, VideoUpdatePayload } from '../types/videoTypes';
+import type { CrashDetail, CrashDetailFull, VideoListResponse, VideoUpdatePayload } from '../types/videoTypes';
 import type { Device } from '../types/deviceTypes';
 
 
@@ -26,8 +26,13 @@ export async function fetchVideos(
 }
 
 /**
- * Fetches the full detail for a single crash event.
+ * Fetches the full detail for a single crash event, including the raw
+ * accelerometer sample array and GPS track points embedded in the response.
  * Maps to GET /backend/crashes/{device_id}/{event_id}.
+ *
+ * The backend returns a CrashDetailWithSensorDataResponse which extends the
+ * standard detail shape with ``accelerometer.data`` and ``gps.data`` arrays.
+ * Use these to render charts and maps without additional API round-trips.
  *
  * @param client   - Authenticated API client from createApiClient().
  * @param deviceId - UUID of the device that recorded the event.
@@ -38,8 +43,8 @@ export async function fetchVideo(
   client:   ApiClient,
   deviceId: string,
   eventId:  string,
-): Promise<CrashDetail> {
-  return client.request<CrashDetail>(`/backend/crashes/${deviceId}/${eventId}`);
+): Promise<CrashDetailFull> {
+  return client.request<CrashDetailFull>(`/backend/crashes/${deviceId}/${eventId}`);
 }
 
 /**
@@ -63,20 +68,20 @@ export async function deleteVideo(
  * Maps to PUT /backend/crashes/{device_id}/{event_id}.
  *
  * The backend PUT returns an EventResponse (no video field), so we re-fetch
- * the full detail afterwards so callers always receive a CrashDetail.
+ * the full detail afterwards so callers always receive a CrashDetailFull.
  *
  * @param client   - Authenticated API client from createApiClient().
  * @param deviceId - UUID of the device that recorded the event.
  * @param eventId  - Unique event identifier assigned by the device firmware.
  * @param payload  - Fields to update: name and/or notes.
- * @returns The updated crash detail object.
+ * @returns The updated crash detail object including sensor data arrays.
  */
 export async function updateVideo(
   client:   ApiClient,
   deviceId: string,
   eventId:  string,
   payload:  VideoUpdatePayload,
-): Promise<CrashDetail> {
+): Promise<CrashDetailFull> {
   await client.request<unknown>(`/backend/crashes/${deviceId}/${eventId}`, {
     method: 'PUT',
     body:   payload,

@@ -77,3 +77,47 @@ async def save_thumbnail(device_id, event_id, video_bytes: bytes) -> str | None:
     dest = event_dir / "thumbnail.jpg"
     await asyncio.to_thread(_write_bytes, dest, thumbnail_data)
     return str(dest)
+
+
+def _read_json(path: Path) -> list[dict] | None:
+    """Read and parse a JSON file from disk.
+
+    Returns the parsed list on success, or ``None`` if the file does not exist
+    or cannot be decoded.  Callers should treat ``None`` as "data unavailable"
+    rather than an error.
+    """
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+
+async def load_accelerometer(device_id: str, event_id: str) -> list[dict] | None:
+    """Load the accelerometer sample array previously saved by :func:`save_accelerometer`.
+
+    Returns the list of sample dicts (keys: timestamp_ms, ax, ay, az) ordered
+    as stored, or ``None`` when the file is missing or unreadable.
+
+    :param device_id: Device UUID as a string.
+    :param event_id:  Event identifier matching the stored path.
+    """
+    path = get_event_dir(device_id, event_id) / "accelerometer.json"
+    return await asyncio.to_thread(_read_json, path)
+
+
+async def load_gps(device_id: str, event_id: str) -> list[dict] | None:
+    """Load the GPS track array previously saved by :func:`save_gps`.
+
+    Returns the list of sample dicts (keys: timestamp_ms, latitude, longitude)
+    sorted by timestamp_ms ascending so they represent the path in travel order,
+    or ``None`` when the file is missing or unreadable.
+
+    :param device_id: Device UUID as a string.
+    :param event_id:  Event identifier matching the stored path.
+    """
+    path = get_event_dir(device_id, event_id) / "gps.json"
+    data = await asyncio.to_thread(_read_json, path)
+    if data is None:
+        return None
+    # Ensure chronological order regardless of how they were written
+    return sorted(data, key=lambda s: s.get("timestamp_ms", 0))
