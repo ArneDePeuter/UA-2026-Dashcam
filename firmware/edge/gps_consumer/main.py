@@ -6,11 +6,13 @@ from dataclasses import dataclass, field
 from typing import Any
 import os
 
+import aiohttp
 from aiomqtt import Client, MqttError
 
 
 @dataclass
 class Config:
+    upload_endpoint: str
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
 
@@ -23,7 +25,6 @@ class Config:
     retention_margin_ms: int = 5000
 
     reconnect_delay_s: float = 2.0
-    http_timeout_s: float = 10.0
 
     x_api_key: str | None = None
 
@@ -169,12 +170,48 @@ class GPSCrashBufferService:
         await self.send_samples(crash_id=event.crash_id, samples=samples)
 
     async def send_samples(self, crash_id: str, samples: list[dict[str, Any]]) -> None:
-        # TODO: upload to backend if fail persist locally and retry later
+        if self.config.x_api_key is None:
+            print(f"Crash {crash_id}: Cannot send samples without API key")
+            return
+
         print(f"Crash {crash_id}: Sending {len(samples)}")
-        pass
+
+        async with aiohttp.ClientSession() as session:
+            headers = {
+                "x-api-key": self.config.x_api_key
+            }
+
+            try:
+                # replace samples timestamp with timestamp_ms
+                samples = [
+                    {
+                        "timestamp_ms": sample["timestamp"],
+                        "latitude": sample.get("latitude"),
+                        "longitude": sample.get("longitude"),
+                    }
+                    for sample in samples
+                ]
+
+                async with session.post(
+                        self.config.upload_endpoint,
+                        json={
+                            "event_id": crash_id,
+                            "data": samples,
+                        },
+                        headers=headers
+                    ) as response:
+                        if response.status != 201:
+                            print(f"Crash {crash_id}: Failed to upload samples, status code: {response.status}")
+                        else:
+                            print(f"Crash {crash_id}: Successfully uploaded samples")
+            except Exception as e:
+                print(f"Crash {crash_id}: Error uploading samples: {e}")
+
+
 
 async def main() -> None:
     config = Config(
+        upload_endpoint=os.getenv("UPLOAD_ENDPOINT"),
         mqtt_host=os.getenv("MQTT_HOST", "localhost"),
         mqtt_port=int(os.getenv("MQTT_PORT", 1883)),
         gps_topic="sample/gps",

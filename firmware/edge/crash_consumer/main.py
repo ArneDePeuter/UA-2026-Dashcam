@@ -10,6 +10,7 @@ from aiomqtt import Client, MqttError
 
 @dataclass
 class Config:
+    upload_endpoint: str
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
     crash_topic: str = "events/crash"
@@ -91,11 +92,39 @@ class CrashConsumerService:
         self,
         event: CrashEvent,
     ) -> None:
+        if self.config.x_api_key is None:
+            print("Cannot upload crash metadata without API key")
+            return
+
         print(f"Uploading crash metadata for event {event.crash_id} at {event.timestamp} with reason: {event.reason}")
+
+        async with aiohttp.ClientSession() as session:
+            headers = {
+                "x-api-key": self.config.x_api_key
+            }
+
+            try:
+                async with session.post(
+                    self.config.upload_endpoint,
+                    json={
+                        "event_id": event.crash_id,
+                        "timestamp_ms": event.timestamp,
+                        "reason": event.reason,
+                    },
+                    headers=headers,
+                ) as response:
+                    if response.status != 201:
+                        print(f"Failed to upload crash metadata: {response.status} {response.reason}")
+                    else:
+                        print(f"Successfully uploaded crash metadata for event {event.crash_id}")
+
+            except Exception as e:
+                print(f"Error uploading crash metadata: {e}")
 
 
 async def main() -> None:
     config = Config(
+        upload_endpoint=os.getenv("UPLOAD_ENDPOINT"),
         mqtt_host=os.getenv("MQTT_HOST", "localhost"),
         mqtt_port=int(os.getenv("MQTT_PORT", 1883)),
         crash_topic=os.getenv("CRASH_TOPIC", "events/crash"),
