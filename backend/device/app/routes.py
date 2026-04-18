@@ -10,13 +10,14 @@ from app.schemas import DeviceCreateRequest, DeviceUpdateRequest, DeviceResponse
 from app.crud import (create_device, list_devices, get_device_by_id_for_user, update_device, delete_device, get_device_by_api_key,
                       get_crashes_for_user, get_crashes_with_video_for_user, get_crashes_with_video_for_device,
                       get_crash_detail, update_crash_metadata, get_event_for_user, get_video_upload_for_event,
-                      _to_crash_summary, _crash_detail)
+                      _to_crash_summary, _crash_detail, _crash_detail_with_sensor_data)
 from app.auth import CurrentUser
 
 from app.crud import record_accelerometer_upload, record_gps_upload, record_video_upload, upsert_event
 from app.models import Device
 from app.schemas import (AccelerometerUploadRequest, EventMetadataRequest, EventResponse, GpsUploadRequest,
-    SensorUploadResponse, VideoUploadResponse, CrashSummaryResponse, CrashDetailResponse, CrashUpdateRequest )
+    SensorUploadResponse, VideoUploadResponse, CrashSummaryResponse, CrashDetailResponse,
+    CrashUpdateRequest, CrashDetailWithSensorDataResponse)
 
 
 router = APIRouter(prefix="/devices", tags=["Devices"])
@@ -224,7 +225,7 @@ async def list_videos(
     return [_crash_detail(e, accel_map, gps_map, video_map, request) for e in events]
 
 
-@router_backend.get("/crashes/{device_id}/{event_id}", response_model=CrashDetailResponse, summary="Full detail for a single crash")
+@router_backend.get("/crashes/{device_id}/{event_id}", response_model=CrashDetailWithSensorDataResponse, summary="Full detail for a single crash")
 async def get_crash(
     device_id: UUID,
     event_id: str,
@@ -232,12 +233,27 @@ async def get_crash(
     user: CurrentUser,
     db: AsyncSession = Depends(get_db),
 ):
-    """Returns complete information for one crash event on a specific device."""
+    """Returns complete information for one crash event on a specific device,
+    including the raw accelerometer sample array and GPS track points so the
+    frontend can render a time-series plot and a route map without additional
+    round-trips.
+
+    The ``accelerometer.data`` field contains every (timestamp_ms, ax, ay, az)
+    sample in recording order.  The ``gps.data`` field contains every
+    (timestamp_ms, latitude, longitude) point sorted by timestamp_ms ascending.
+    Both fields are ``null`` when no upload was recorded for that sensor or when
+    the stored file cannot be read from disk.
+    """
     result = await get_crash_detail(db, event_id, device_id, user.sub)
     if result is None:
         raise HTTPException(status_code=404, detail="Crash not found")
     event, accel_map, gps_map, video_map = result
-    return _crash_detail(event, accel_map, gps_map, video_map, request)
+
+    # Load the actual sensor data files from storage (returns None when absent)
+    accel_data = await storage.load_accelerometer(str(device_id), event_id)
+    gps_data   = await storage.load_gps(str(device_id), event_id)
+
+    return _crash_detail_with_sensor_data(event, accel_map, gps_map, video_map, request, accel_data, gps_data)
 
 
 @router_backend.get("/crashes/{device_id}/{event_id}/video", summary="Download the video file for a crash", name="download_crash_video")

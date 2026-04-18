@@ -22,6 +22,8 @@
  *   .dataRow        — key/value row inside a panel
  *   .severityBar    — gradient progress bar for impact severity
  *   .severityFill   — animated fill inside the severity bar
+ *   .accelChart     — SVG accelerometer time-series chart
+ *   .gpsMap         — Leaflet map container for the GPS route
  */
 
 .root { max-width: min(1100px, 95%); }
@@ -384,4 +386,59 @@
   font-size: 11px;
   color: var(--text-dim);
   letter-spacing: 0.08em;
+}
+
+/* ── Accelerometer chart ─────────────────────────────────────────────────── */
+
+/**
+ * SVG time-series chart rendered by AccelerometerChart.
+ * Takes the full panel width; height is fixed by the viewBox aspect ratio.
+ * A top margin separates it from the sample-count DataRow above.
+ */
+.accelChart {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  overflow: visible;
+}
+
+
+/* ── GPS map ─────────────────────────────────────────────────────────────── */
+
+/**
+ * Container for the Leaflet map rendered by GpsMap.
+ * Fixed height so the map has a stable viewport; full panel width.
+ * A top margin separates it from the GPS point-count DataRow above.
+ * z-index: 0 keeps Leaflet controls below any page overlays.
+ */
+.gpsMap {
+  width: 100%;
+  height: 220px;
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  z-index: 0;
+}
+
+/* ── Accelerometer panel (left column, below notes) ─────────────────────── */
+
+/**
+ * Full-width panel that sits in the left (player) column directly beneath
+ * the notes block.  Matches the visual style of .panel but lives outside
+ * the two-column grid so the chart can use the full available width.
+ */
+.accelPanel {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  padding: 16px;
+}
+
+/**
+ * Sample count badge shown inline in the accelerometer panel title row,
+ * pushed to the right via margin-left: auto.
+ */
+.accelSampleCount {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-faint);
+  letter-spacing: 0.05em;
 }
