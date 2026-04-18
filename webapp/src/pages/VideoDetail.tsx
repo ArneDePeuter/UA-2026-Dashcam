@@ -652,9 +652,9 @@ export default function VideoDetail() {
         <div className={styles.infoCol}>
 
           <Panel icon={<Clock size={13} />} title="EVENT DATA">
-            <DataRow label="EVENT ID"  value={video.event_id} />
+            <DataRow label="EVENT ID" value={video.event_id} />
             <DataRow label="DEVICE ID" value={video.device_id} />
-            <DataRow label="REASON"    value={video.reason.toUpperCase()} />
+            <DataRow label="REASON" value={video.reason.toUpperCase()} />
             {video.video && (
               <DataRow label="FILE SIZE" value={formatBytes(video.video.file_size_bytes)} />
             )}
