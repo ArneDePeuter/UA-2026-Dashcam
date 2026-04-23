@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y \
 
 RUN /usr/bin/python3 -m pip install --break-system-packages --no-cache-dir aiohttp aiomqtt
 
-COPY . /app/
+COPY video_recorder/main.py /app/
+COPY resilient_uploader.py /app/
 
 CMD ["/usr/bin/python3", "main.py"]

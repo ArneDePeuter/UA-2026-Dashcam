@@ -8,6 +8,7 @@ import os
 
 import aiohttp
 from aiomqtt import Client, MqttError
+from resilient_uploader import upload_json, retry_loop
 
 
 @dataclass
@@ -78,6 +79,7 @@ class GPSCrashBufferService:
 
     async def run(self) -> None:
         print(f"Starting GPS Crash Buffer Service with MQTT broker at {self.config.mqtt_host}:{self.config.mqtt_port}")
+        asyncio.create_task(retry_loop())
         while True:
             try:
                 await self._mqtt_loop()
@@ -176,36 +178,23 @@ class GPSCrashBufferService:
 
         print(f"Crash {crash_id}: Sending {len(samples)}")
 
-        async with aiohttp.ClientSession() as session:
-            headers = {
-                "x-api-key": self.config.x_api_key
+        samples = [
+            {
+                "timestamp_ms": sample["timestamp"],
+                "latitude": sample.get("latitude"),
+                "longitude": sample.get("longitude"),
             }
+            for sample in samples
+        ]
 
-            try:
-                # replace samples timestamp with timestamp_ms
-                samples = [
-                    {
-                        "timestamp_ms": sample["timestamp"],
-                        "latitude": sample.get("latitude"),
-                        "longitude": sample.get("longitude"),
-                    }
-                    for sample in samples
-                ]
-
-                async with session.post(
-                        self.config.upload_endpoint,
-                        json={
-                            "event_id": crash_id,
-                            "data": samples,
-                        },
-                        headers=headers
-                    ) as response:
-                        if response.status != 201:
-                            print(f"Crash {crash_id}: Failed to upload samples, status code: {response.status}")
-                        else:
-                            print(f"Crash {crash_id}: Successfully uploaded samples")
-            except Exception as e:
-                print(f"Crash {crash_id}: Error uploading samples: {e}")
+        async with aiohttp.ClientSession() as session:
+            headers = {"x-api-key": self.config.x_api_key}
+            await upload_json(
+                session,
+                self.config.upload_endpoint,
+                headers,
+                {"event_id": crash_id, "data": samples},
+            )
 
 
 

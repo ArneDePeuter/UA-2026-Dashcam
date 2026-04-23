@@ -9,48 +9,57 @@ services:
       - ./conf/mosquitto.conf:/mosquitto/config/mosquitto.conf
 
   gps-consumer:
-      build:
-        context: ./gps_consumer
-      container_name: gps-consumer
-      environment:
-        - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/gps
-        - MQTT_HOST=mqtt
-        - MQTT_PORT=1883
-        - PRE_WINDOW_MS=5000
-        - POST_WINDOW_MS=5000
-        - RETENTION_MARGIN_MS=5000
-      restart: always
-      depends_on:
-        - mqtt
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
+    build:
+      context: .
+      dockerfile: ./gps_consumer/Dockerfile
+    container_name: gps-consumer
+    environment:
+      - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/gps
+      - MQTT_HOST=mqtt
+      - MQTT_PORT=1883
+      - PRE_WINDOW_MS=5000
+      - POST_WINDOW_MS=5000
+      - RETENTION_MARGIN_MS=5000
+    volumes:
+      - gps-queue:/data/upload_queue
+    restart: always
+    depends_on:
+      - mqtt
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   acceleration-consumer:
-      build:
-        context: ./acceleration_consumer
-      container_name: acceleration-consumer
-      environment:
-        - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/accelerometer
-        - MQTT_HOST=mqtt
-        - MQTT_PORT=1883
-        - PRE_WINDOW_MS=5000
-        - POST_WINDOW_MS=5000
-        - RETENTION_MARGIN_MS=5000
-        - CRASH_THRESHOLD_G=2.5
-      restart: always
-      depends_on:
-        - mqtt
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
+    build:
+      context: .
+      dockerfile: ./acceleration_consumer/Dockerfile
+    container_name: acceleration-consumer
+    environment:
+      - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/accelerometer
+      - MQTT_HOST=mqtt
+      - MQTT_PORT=1883
+      - PRE_WINDOW_MS=5000
+      - POST_WINDOW_MS=5000
+      - RETENTION_MARGIN_MS=5000
+      - CRASH_THRESHOLD_G=2.5
+    volumes:
+      - acceleration-queue:/data/upload_queue
+    restart: always
+    depends_on:
+      - mqtt
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   crash-consumer:
     build:
-      context: ./crash_consumer
+      context: .
+      dockerfile: ./crash_consumer/Dockerfile
     container_name: crash-consumer
     environment:
       - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/events
       - MQTT_HOST=mqtt
       - MQTT_PORT=1883
+    volumes:
+      - crash-queue:/data/upload_queue
     restart: always
     depends_on:
       - mqtt
@@ -59,7 +68,8 @@ services:
 
   video-recorder:
     build:
-      context: ./video_recorder
+      context: .
+      dockerfile: ./video_recorder/Dockerfile
     container_name: video-recorder
     environment:
       - UPLOAD_ENDPOINT=http://host.docker.internal/api/backend/video
@@ -78,10 +88,18 @@ services:
       - RECORDINGS_DIR=/data/fragments
       - CLIPS_DIR=/data/clips
       - MANIFEST_PATH=/data/manifest.json
+    volumes:
+      - video-queue:/data/upload_queue
     restart: always
     depends_on:
       - mqtt
     devices:
-      - /dev/video2:/dev/video0
+      - /dev/video0:/dev/video0
     extra_hosts:
-        - "host.docker.internal:host-gateway"
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  gps-queue:
+  acceleration-queue:
+  crash-queue:
+  video-queue:
