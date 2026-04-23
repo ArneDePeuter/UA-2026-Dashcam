@@ -12,6 +12,7 @@ from typing import Any, Optional
 import gi
 import aiohttp
 from aiomqtt import Client, MqttError
+from resilient_uploader import upload_video, retry_loop
 
 gi.require_version("Gst", "1.0")
 gi.require_version("GLib", "2.0")
@@ -349,6 +350,7 @@ class VideoRecorderService:
 
     async def run(self) -> None:
         self.recorder.start()
+        asyncio.create_task(retry_loop())
 
         while True:
             try:
@@ -424,43 +426,20 @@ class VideoRecorderService:
         await self.upload_clip(event, clip_path)
 
     async def upload_clip(self, event: CrashEvent, clip_path: Path) -> None:
-        print(f"Crash {event.crash_id}: upload {clip_path}")
-
         if self.config.x_api_key is None:
             print("Cannot upload clip without API key")
             return
-        
+
+        print(f"Crash {event.crash_id}: upload {clip_path}")
         async with aiohttp.ClientSession() as session:
-            headers = {
-                "x-api-key": self.config.x_api_key
-            }
-
-            try:
-                form = aiohttp.FormData()
-                form.add_field("event_id", str(event.crash_id))
-
-                with clip_path.open("rb") as f:
-                    form.add_field(
-                        "file",
-                        f,
-                        filename=clip_path.name,
-                        content_type="application/octet-stream",
-                    )
-
-                    async with session.post(
-                        self.config.upload_endpoint,
-                        data=form,
-                        headers=headers,
-                    ) as response:
-                        if response.status != 201:
-                            body = await response.text()
-                            print(f"Failed to upload clip: {response.status} {response.reason} - {body}")
-                            return
-
-                print(f"Clip uploaded successfully for crash {event.crash_id}")
-
-            except Exception as e:
-                print(f"Error uploading clip for crash {event.crash_id}: {e}")
+            headers = {"x-api-key": self.config.x_api_key}
+            await upload_video(
+                session,
+                self.config.upload_endpoint,
+                headers,
+                str(clip_path),
+                event.crash_id,
+            )
 
 
     async def shutdown(self) -> None:

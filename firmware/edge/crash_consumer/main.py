@@ -6,6 +6,7 @@ from typing import Any
 
 import aiohttp
 from aiomqtt import Client, MqttError
+from resilient_uploader import upload_json, retry_loop
 
 
 @dataclass
@@ -15,6 +16,7 @@ class Config:
     mqtt_port: int = 1883
     crash_topic: str = "events/crash"
     api_key_topic: str = "config/api_key"
+    reconnect_delay_s: float = 2.0
     x_api_key: str | None = None
 
 
@@ -30,6 +32,7 @@ class CrashConsumerService:
         self.config = config
 
     async def run(self) -> None:
+        asyncio.create_task(retry_loop())
         while True:
             try:
                 await self._mqtt_loop()
@@ -99,27 +102,17 @@ class CrashConsumerService:
         print(f"Uploading crash metadata for event {event.crash_id} at {event.timestamp} with reason: {event.reason}")
 
         async with aiohttp.ClientSession() as session:
-            headers = {
-                "x-api-key": self.config.x_api_key
-            }
-
-            try:
-                async with session.post(
-                    self.config.upload_endpoint,
-                    json={
-                        "event_id": event.crash_id,
-                        "timestamp_ms": event.timestamp,
-                        "reason": event.reason,
-                    },
-                    headers=headers,
-                ) as response:
-                    if response.status != 201:
-                        print(f"Failed to upload crash metadata: {response.status} {response.reason}")
-                    else:
-                        print(f"Successfully uploaded crash metadata for event {event.crash_id}")
-
-            except Exception as e:
-                print(f"Error uploading crash metadata: {e}")
+            headers = {"x-api-key": self.config.x_api_key}
+            await upload_json(
+                session,
+                self.config.upload_endpoint,
+                headers,
+                {
+                    "event_id": event.crash_id,
+                    "timestamp_ms": event.timestamp,
+                    "reason": event.reason,
+                },
+            )
 
 
 async def main() -> None:
