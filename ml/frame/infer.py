@@ -24,6 +24,7 @@ def predict(image: str | Path | np.ndarray, model: torch.jit.ScriptModule) -> di
 
 if __name__ == "__main__":
     path = "data/train/crash/frame5_115.jpg"
+    path = "image3.png"
     model = load_model()
     result = predict(path, model)
     print(result)
