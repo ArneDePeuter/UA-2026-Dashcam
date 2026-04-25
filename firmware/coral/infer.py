@@ -42,10 +42,13 @@ def load_model(model_path: Path = MODEL_PATH):
     return interp
 
 
-def predict(image_path: Union[str, Path], interp) -> dict:
-    img = cv2.imread(str(image_path))
-    if img is None:
-        raise FileNotFoundError(f"Could not read image: {image_path}")
+def predict(interp, image_path: Union[str, Path, None] = None, frame_bgr: np.ndarray = None) -> dict:
+    if frame_bgr is not None:
+        img = frame_bgr
+    else:
+        img = cv2.imread(str(image_path))
+        if img is None:
+            raise FileNotFoundError(f"Could not read image: {image_path}")
 
     inp = _preprocess(img)
     input_details = interp.get_input_details()
@@ -81,7 +84,7 @@ def main():
     t_start = time.perf_counter()
     for i, path in enumerate(images, 1):
         t0 = time.perf_counter()
-        result = predict(path, interp)
+        result = predict(interp, image_path=path)
         elapsed = time.perf_counter() - t0
 
         label = max(result, key=result.get)
