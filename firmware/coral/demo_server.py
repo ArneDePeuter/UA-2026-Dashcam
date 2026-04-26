@@ -1,8 +1,5 @@
 """
-Web demo server for the crash classifier.
-Usage: python3 demo_server.py [port]   (default 5000)
-Open http://<board-ip>:5000 in your browser.
-Requires: flask  (pip install flask)
+AI GENERATED DEMO SERVER FOR POC PURPOSES ONLY — NOT PRODUCTION-READY CODE!
 """
 import sys
 import threading
@@ -14,9 +11,14 @@ import numpy as np
 from flask import Flask, Response, jsonify, render_template_string, request
 
 from infer import load_model, predict
+from publisher import CrashPublisher
 
 DEMO_DIR = Path(__file__).parent / "demo_videos"
 DEFAULT_PORT = 5000
+
+CRASH_EMA_ALPHA  = 0.3   # smoothing factor — higher reacts faster
+CRASH_THRESHOLD  = 0.60  # smoothed probability to trigger event
+CRASH_COOLDOWN_S = 5.0  # seconds between events
 
 MODELS = {
     "good_conditions": Path(__file__).parent / "crash_classifier_good_conditions_int8_edgetpu.tflite",
@@ -24,22 +26,58 @@ MODELS = {
 }
 
 app = Flask(__name__)
-interp = None
+interp      = None
 active_model = None
+publisher   = None  # CrashPublisher, None if MQTT not configured
+
+
+class CrashDetector:
+    """EMA smoothing + rising-edge detection.
+    Fires once when the smoothed crash probability crosses CRASH_THRESHOLD,
+    stays silent while the signal remains high, and rearms when it dips back below."""
+
+    def __init__(self):
+        self._ema      = 0.0
+        self._fired    = False
+        self._cooldown = 0.0
+
+    def update(self, crash_prob: float) -> bool:
+        self._ema = CRASH_EMA_ALPHA * crash_prob + (1 - CRASH_EMA_ALPHA) * self._ema
+        if self._ema < CRASH_THRESHOLD:
+            self._fired = False
+            return False
+        if self._fired:
+            return False
+        now = time.time()
+        if now - self._cooldown < CRASH_COOLDOWN_S:
+            return False
+        self._fired    = True
+        self._cooldown = now
+        return True
+
+    def reset(self):
+        self._ema      = 0.0
+        self._fired    = False
+        self._cooldown = 0.0
+
+
+_detector = CrashDetector()
 
 _lock = threading.Lock()
 _state = {
-    "frame_jpeg": None,
-    "result": {},
-    "label": "",
-    "frame_idx": 0,
-    "total_frames": 0,
-    "video": "",
-    "playing": False,
-    "model": "",
+    "frame_jpeg":     None,
+    "result":         {},
+    "label":          "",
+    "frame_idx":      0,
+    "total_frames":   0,
+    "video":          "",
+    "playing":        False,
+    "model":          "",
+    "mqtt_enabled":   True,
+    "last_event_ts":  None,  # ms epoch of last sent crash event
 }
 _player_thread = None
-_stop_event = threading.Event()
+_stop_event    = threading.Event()
 
 
 def _draw_overlay(frame: np.ndarray, label: str, result: dict) -> np.ndarray:
@@ -62,6 +100,7 @@ def _play(video_path: Path, stop: threading.Event):
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     frame_time = 1.0 / fps
 
+    _detector.reset()
     with _lock:
         _state.update(playing=True, frame_idx=0, total_frames=total,
                       video=video_path.name)
@@ -74,6 +113,18 @@ def _play(video_path: Path, stop: threading.Event):
 
         result = predict(interp, frame_bgr=frame)
         label = max(result, key=result.get)
+
+        if _detector.update(result.get("crash", 0.0)):
+            with _lock:
+                mqtt_on = _state["mqtt_enabled"]
+            if mqtt_on and publisher is not None:
+                ts = int(time.time() * 1000)
+                sent = publisher.publish_crash(
+                    reason=f"Camera detected crash with {result.get('crash', 0.0):.3f} confidence"
+                )
+                if sent:
+                    with _lock:
+                        _state["last_event_ts"] = ts
 
         _, jpeg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
 
@@ -154,6 +205,12 @@ HTML = r"""<!doctype html>
     .mbtn:hover { background: #2a2a2a; border-color: #444; color: #aaa; }
     .mbtn.active { border-color: #4488ff; color: #4488ff; background: #161e2e; }
     #progress { font-size: 0.7rem; color: #444; margin-top: auto; line-height: 1.6; }
+    .mqtt-btn { width: 100%; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+                font-family: monospace; font-size: 0.75rem; border: 1px solid; text-align: left; }
+    .mqtt-btn.on  { background: #162b1e; border-color: #44cc77; color: #44cc77; }
+    .mqtt-btn.off { background: #2b1616; border-color: #ff4444; color: #ff4444; }
+    #mqtt-event { font-size: 0.65rem; color: #555; margin-top: 6px; min-height: 1.1em; transition: color 0.3s; }
+    #mqtt-event.flash { color: #ffcc44; }
   </style>
 </head>
 <body>
@@ -179,6 +236,11 @@ HTML = r"""<!doctype html>
   </div>
 
   <div id="right">
+    <div>
+      <h2>MQTT</h2>
+      <button id="mqtt-btn" class="mqtt-btn on" onclick="toggleMqtt()">Send events: ON</button>
+      <div id="mqtt-event"></div>
+    </div>
     <div>
       <h2>Model</h2>
       <div class="model-btns">
@@ -217,6 +279,7 @@ HTML = r"""<!doctype html>
     // pre-allocate fixed-length arrays — no resizing during playback
     let hCrash   = new Array(HISTORY).fill(null);
     let hNocrash = new Array(HISTORY).fill(null);
+    let hEvents  = new Array(HISTORY).fill(false);
     let histIdx  = 0;
 
     function syncWidths() {
@@ -258,6 +321,24 @@ HTML = r"""<!doctype html>
 
       drawLine(hNocrash, '#44cc77');
       drawLine(hCrash,   '#ff4444');
+
+      ctx.strokeStyle = 'rgba(255, 200, 50, 0.75)'; ctx.lineWidth = 2;
+      hEvents.forEach((ev, i) => {
+        if (!ev) return;
+        const x = Math.round(i * step) + 0.5;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      });
+    }
+
+    let lastEventTs = null;
+
+    function toggleMqtt() {
+      fetch('/mqtt', { method: 'POST' }).then(r => r.json()).then(d => setMqttBtn(d.mqtt_enabled));
+    }
+    function setMqttBtn(enabled) {
+      const btn = document.getElementById('mqtt-btn');
+      btn.textContent = 'Send events: ' + (enabled ? 'ON' : 'OFF');
+      btn.className = 'mqtt-btn ' + (enabled ? 'on' : 'off');
     }
 
     let active = null;
@@ -267,6 +348,7 @@ HTML = r"""<!doctype html>
       active = btn;
       hCrash   = new Array(HISTORY).fill(null);
       hNocrash = new Array(HISTORY).fill(null);
+      hEvents  = new Array(HISTORY).fill(false);
       histIdx  = 0;
       drawGraph();
       fetch('/play?video=' + encodeURIComponent(path), { method: 'POST' });
@@ -288,6 +370,15 @@ HTML = r"""<!doctype html>
         document.getElementById('b-nocrash').style.width = (n * 100) + '%';
         document.getElementById('v-crash').textContent   = c.toFixed(3);
         document.getElementById('v-nocrash').textContent = n.toFixed(3);
+        setMqttBtn(s.mqtt_enabled);
+        if (s.last_event_ts && s.last_event_ts !== lastEventTs) {
+          lastEventTs = s.last_event_ts;
+          const el = document.getElementById('mqtt-event');
+          el.textContent = 'Event sent at ' + new Date(s.last_event_ts).toLocaleTimeString();
+          el.classList.add('flash');
+          setTimeout(() => el.classList.remove('flash'), 2000);
+          if (histIdx > 0) hEvents[histIdx - 1] = true;
+        }
         if (s.total_frames > 0)
           document.getElementById('progress').textContent =
             s.video + '\n' + s.frame_idx + ' / ' + s.total_frames;
@@ -371,14 +462,32 @@ def switch_model():
     return jsonify(ok=True, model=name)
 
 
+@app.route("/mqtt", methods=["POST"])
+def toggle_mqtt():
+    with _lock:
+        _state["mqtt_enabled"] = not _state["mqtt_enabled"]
+        enabled = _state["mqtt_enabled"]
+    return jsonify(ok=True, mqtt_enabled=enabled)
+
+
 @app.route("/status")
 def status():
     with _lock:
         return jsonify({k: v for k, v in _state.items() if k != "frame_jpeg"})
 
 
+MQTT_HOST = "10.42.0.1"
+MQTT_PORT = 1883
+
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PORT
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("port", type=int, nargs="?", default=DEFAULT_PORT)
+    args = parser.parse_args()
+
+    publisher = CrashPublisher(MQTT_HOST, MQTT_PORT, cooldown_s=CRASH_COOLDOWN_S)
+    print(f"MQTT publisher     : {MQTT_HOST}:{MQTT_PORT}")
+
     active_model = "good_conditions"
     print(f"Loading {active_model} model…")
     interp = load_model(MODELS[active_model])
@@ -386,5 +495,5 @@ if __name__ == "__main__":
     print("Model loaded (EdgeTPU)\n")
     DEMO_DIR.mkdir(exist_ok=True)
     print(f"Demo videos folder : {DEMO_DIR}")
-    print(f"Open in browser    : http://<board-ip>:{port}\n")
-    app.run(host="0.0.0.0", port=port, threaded=True)
+    print(f"Open in browser    : http://<board-ip>:{args.port}\n")
+    app.run(host="0.0.0.0", port=args.port, threaded=True)
