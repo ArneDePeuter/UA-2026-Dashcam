@@ -49,7 +49,8 @@
 .brandIcon {
   font-size: 24px;
   color: var(--accent);
-  filter: drop-shadow(0 0 8px var(--accent));
+  /* Slightly stronger glow so the icon reads clearly in dark mode */
+  filter: drop-shadow(0 0 10px var(--accent));
   line-height: 1;
 }
 
@@ -62,9 +63,10 @@
 
 .brandSub {
   font-family: var(--font-mono), monospace;
-  font-size: 8px;
+  /* Bumped from 8px → 9px and from text-faint → text-dim for legibility in dark mode */
+  font-size: 9px;
   letter-spacing: 0.2em;
-  color: var(--text-faint);
+  color: var(--text-dim);
   margin-top: 1px;
 }
 
@@ -118,9 +120,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--text-faint);
+  /* Bumped from text-faint → text-dim and from 9px → 10px for legibility in dark mode */
+  color: var(--text-dim);
   font-family: var(--font-mono), monospace;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.12em;
   padding: 0 4px;
 }

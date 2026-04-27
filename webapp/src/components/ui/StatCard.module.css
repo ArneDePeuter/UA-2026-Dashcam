@@ -39,9 +39,10 @@
 
 .label {
   font-family: var(--font-mono), monospace;
-  font-size: 10px;
+  /* Bumped from 10px → 11px and from text-faint → text-dim for legibility in dark mode */
+  font-size: 11px;
   letter-spacing: 0.15em;
-  color: var(--text-faint);
+  color: var(--text-dim);
   margin-top: 6px;
 }
 
