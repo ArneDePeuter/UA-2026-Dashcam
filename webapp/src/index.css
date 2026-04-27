@@ -50,6 +50,52 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ── Light mode — activates automatically when the OS/browser is set to light ── */
+@media (prefers-color-scheme: light) {
+  :root {
+    /* Backgrounds — clean warm-white layered surfaces */
+    --bg:   #f5f4f9;
+    --bg-1: #ffffff;
+    --bg-2: #ede9f8;
+    --bg-3: #e2ddf2;
+
+    /* Borders — soft violet tint */
+    --border:        rgba(139, 92, 246, 0.18);
+    --border-bright: rgba(139, 92, 246, 0.40);
+
+    /* Text — dark-on-light equivalents */
+    --text:      #3d3554;
+    --text-h:    #1a1530;
+    --text-dim:  #6b5f90;
+    --text-faint:#9085b0;
+
+    /* Accent stays violet; glow is lighter */
+    --accent:      #7c3de8;
+    --accent-dim:  #5f2ab8;
+    --accent-glow: rgba(124, 61, 232, 0.10);
+
+    /* Status — slightly deeper for light bg contrast */
+    --red:    #d03030;
+    --yellow: #c47a10;
+    --green:  #1aaa74;
+
+    /* Shadow — subtle for light surfaces */
+    --shadow: rgba(0,0,0,0.10) 0 10px 30px -6px, rgba(124,61,232,0.08) 0 0 0 1px inset;
+
+    color-scheme: light;
+  }
+
+  /* Noise gradient adapted for light mode */
+  body::before {
+    background-image: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(139,92,246,0.06) 0%, transparent 70%);
+  }
+
+  /* Scrollbar — light-mode variant */
+  ::-webkit-scrollbar-track { background: var(--bg-2); }
+  ::-webkit-scrollbar-thumb { background: rgba(124,61,232,0.25); }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(124,61,232,0.45); }
+}
+
 /* ── Reset / base ── */
 *, *::before, *::after { box-sizing: border-box; }
 
