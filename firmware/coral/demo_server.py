@@ -1,6 +1,7 @@
 """
 AI GENERATED DEMO SERVER FOR POC PURPOSES ONLY — NOT PRODUCTION-READY CODE!
 """
+import collections
 import sys
 import threading
 import time
@@ -10,7 +11,7 @@ import cv2
 import numpy as np
 from flask import Flask, Response, jsonify, render_template_string, request
 
-from infer import load_model, predict
+from lstm_infer import load_models, extract_feature, WINDOW_SIZE, CRASH_THRESH
 from publisher import CrashPublisher
 
 DEMO_DIR = Path(__file__).parent / "demo_videos"
@@ -20,15 +21,9 @@ CRASH_EMA_ALPHA  = 0.3   # smoothing factor — higher reacts faster
 CRASH_THRESHOLD  = 0.60  # smoothed probability to trigger event
 CRASH_COOLDOWN_S = 5.0  # seconds between events
 
-MODELS = {
-    "good_conditions": Path(__file__).parent / "crash_classifier_good_conditions_int8_edgetpu.tflite",
-    "bad_conditions":  Path(__file__).parent / "crash_classifier_bad_conditions_int8_edgetpu.tflite",
-}
-
 app = Flask(__name__)
-interp      = None
-active_model = None
-publisher   = None  # CrashPublisher, None if MQTT not configured
+extractor = ext_in = ext_out = lstm = None
+publisher = None  # CrashPublisher, None if MQTT not configured
 
 
 class CrashDetector:
@@ -72,7 +67,6 @@ _state = {
     "total_frames":   0,
     "video":          "",
     "playing":        False,
-    "model":          "",
     "mqtt_enabled":   True,
     "last_event_ts":  None,  # ms epoch of last sent crash event
 }
@@ -83,14 +77,13 @@ _stop_event    = threading.Event()
 def _draw_overlay(frame: np.ndarray, label: str, result: dict) -> np.ndarray:
     out = frame.copy()
     color = (0, 0, 220) if label == "crash" else (0, 200, 0)
-    cv2.rectangle(out, (0, 0), (out.shape[1], 115), (0, 0, 0), -1)
+    cv2.rectangle(out, (0, 0), (out.shape[1], 100), (0, 0, 0), -1)
     cv2.putText(out, label.upper(), (15, 58),
                 cv2.FONT_HERSHEY_SIMPLEX, 1.8, color, 3, cv2.LINE_AA)
-    for i, (cls, prob) in enumerate(result.items()):
-        bar_color = (0, 0, 220) if cls == "crash" else (0, 200, 0)
-        cv2.rectangle(out, (15, 70 + i * 30), (15 + int(prob * 280), 92 + i * 30), bar_color, -1)
-        cv2.putText(out, f"{cls}  {prob:.3f}", (305, 87 + i * 30),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (220, 220, 220), 1, cv2.LINE_AA)
+    conf = result.get("confidence", 0.0)
+    cv2.rectangle(out, (15, 70), (15 + int(conf * 280), 92), color, -1)
+    cv2.putText(out, f"confidence  {conf:.3f}", (305, 87),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (220, 220, 220), 1, cv2.LINE_AA)
     return out
 
 
@@ -99,6 +92,9 @@ def _play(video_path: Path, stop: threading.Event):
     fps = cap.get(cv2.CAP_PROP_FPS) or 10
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     frame_time = 1.0 / fps
+
+    feature_buffer = collections.deque(maxlen=WINDOW_SIZE)
+    prev_feature   = None
 
     _detector.reset()
     with _lock:
@@ -111,16 +107,26 @@ def _play(video_path: Path, stop: threading.Event):
         if not ok:
             break
 
-        result = predict(interp, frame_bgr=frame)
-        label = max(result, key=result.get)
+        feat         = extract_feature(extractor, ext_in, ext_out, frame)
+        delta        = np.zeros_like(feat) if prev_feature is None else feat - prev_feature
+        prev_feature = feat.copy()
+        feature_buffer.append(np.concatenate([feat, delta]))
 
-        if _detector.update(result.get("crash", 0.0)):
+        if len(feature_buffer) == WINDOW_SIZE:
+            prob = lstm.predict(np.array(feature_buffer, dtype=np.float32))
+        else:
+            prob = 0.0
+
+        result = {"crash": prob >= CRASH_THRESH, "confidence": round(float(prob), 4)}
+        label  = "crash" if result["crash"] else "no_crash"
+
+        if _detector.update(result["confidence"]):
             with _lock:
                 mqtt_on = _state["mqtt_enabled"]
             if mqtt_on and publisher is not None:
                 ts = int(time.time() * 1000)
                 sent = publisher.publish_crash(
-                    reason=f"Camera detected crash with {result.get('crash', 0.0):.3f} confidence"
+                    reason=f"Camera detected crash with {result['confidence']:.3f} confidence"
                 )
                 if sent:
                     with _lock:
@@ -145,16 +151,8 @@ def _play(video_path: Path, stop: threading.Event):
 
 
 def _list_videos():
-    """Return {condition: [filename, ...]} for all subfolders."""
     exts = ("*.mp4", "*.avi", "*.mkv", "*.mov")
-    groups = {}
-    for sub in sorted(DEMO_DIR.iterdir()):
-        if not sub.is_dir():
-            continue
-        files = sorted(p.name for ext in exts for p in sub.glob(ext))
-        if files:
-            groups[sub.name] = files
-    return groups
+    return sorted(p.name for ext in exts for p in DEMO_DIR.glob(ext))
 
 
 HTML = r"""<!doctype html>
@@ -190,7 +188,7 @@ HTML = r"""<!doctype html>
 
     /* ── sidebar ── */
     #right { width: 260px; background: #1a1a1a; padding: 20px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; flex-shrink: 0; }
-    h2 { font-size: 0.65rem; color: #555; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; }
+    h2 { font-size: 0.8rem; color: #555; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; }
     h3 { font-size: 0.6rem; color: #333; text-transform: uppercase; letter-spacing: 1px; margin: 10px 0 5px; }
     #videos { display: flex; flex-direction: column; gap: 4px; }
     .vbtn { background: #252525; border: 1px solid #2e2e2e; color: #aaa; padding: 8px 10px;
@@ -209,7 +207,7 @@ HTML = r"""<!doctype html>
                 font-family: monospace; font-size: 0.75rem; border: 1px solid; text-align: left; }
     .mqtt-btn.on  { background: #162b1e; border-color: #44cc77; color: #44cc77; }
     .mqtt-btn.off { background: #2b1616; border-color: #ff4444; color: #ff4444; }
-    #mqtt-event { font-size: 0.65rem; color: #555; margin-top: 6px; min-height: 1.1em; transition: color 0.3s; }
+    #mqtt-event { font-size: 0.8rem; color: #555; margin-top: 6px; min-height: 1.1em; transition: color 0.3s; }
     #mqtt-event.flash { color: #ffcc44; }
   </style>
 </head>
@@ -242,24 +240,10 @@ HTML = r"""<!doctype html>
       <div id="mqtt-event"></div>
     </div>
     <div>
-      <h2>Model</h2>
-      <div class="model-btns">
-        {% for name in models %}
-        <button class="mbtn {% if name == active_model %}active{% endif %}"
-                id="mbtn-{{ name }}" onclick="switchModel('{{ name }}')">
-          {{ name.replace('_', ' ') }}
-        </button>
-        {% endfor %}
-      </div>
-    </div>
-    <div>
       <h2>Demo Videos</h2>
       <div id="videos">
-        {% for condition, files in videos.items() %}
-        <h3>{{ condition.replace('_', ' ') }}</h3>
-        {% for f in files %}
-        <button class="vbtn" onclick="play(this, '{{ condition }}/{{ f }}')">{{ f }}</button>
-        {% endfor %}
+        {% for f in videos %}
+        <button class="vbtn" onclick="play(this, '{{ f }}')">{{ f }}</button>
         {% endfor %}
         {% if not videos %}
         <span style="color:#333;font-size:0.75rem">No videos found.</span>
@@ -304,6 +288,16 @@ HTML = r"""<!doctype html>
         const y = Math.round(H - v * H) + 0.5;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
       });
+
+      // model classification threshold (0.8)
+      const yModel = Math.round(H - 0.8 * H) + 0.5;
+      ctx.strokeStyle = 'rgba(255, 100, 100, 0.5)'; ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(0, yModel); ctx.lineTo(W, yModel); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255, 100, 100, 0.7)'; ctx.font = '9px monospace';
+      ctx.fillText('0.8', 2, yModel - 2);
+
 
       const step = W / (HISTORY - 1);
       function drawLine(data, color) {
@@ -353,19 +347,12 @@ HTML = r"""<!doctype html>
       drawGraph();
       fetch('/play?video=' + encodeURIComponent(path), { method: 'POST' });
     }
-    function switchModel(name) {
-      fetch('/model?name=' + encodeURIComponent(name), { method: 'POST' })
-        .then(r => r.json()).then(() => {
-          document.querySelectorAll('.mbtn').forEach(b => b.classList.remove('active'));
-          document.getElementById('mbtn-' + name).classList.add('active');
-        });
-    }
     function poll() {
       fetch('/status').then(r => r.json()).then(s => {
         const lbl = document.getElementById('label');
         lbl.textContent = s.label || '—';
         lbl.className = 'card-value ' + (s.label || '');
-        const r = s.result || {}, c = r.crash ?? 0, n = r.no_crash ?? 0;
+        const r = s.result || {}, c = r.confidence ?? 0, n = 1 - c;
         document.getElementById('b-crash').style.width   = (c * 100) + '%';
         document.getElementById('b-nocrash').style.width = (n * 100) + '%';
         document.getElementById('v-crash').textContent   = c.toFixed(3);
@@ -377,14 +364,15 @@ HTML = r"""<!doctype html>
           el.textContent = 'Event sent at ' + new Date(s.last_event_ts).toLocaleTimeString();
           el.classList.add('flash');
           setTimeout(() => el.classList.remove('flash'), 2000);
-          if (histIdx > 0) hEvents[histIdx - 1] = true;
+          if (histIdx > 0) hEvents[HISTORY - 1] = true;
         }
         if (s.total_frames > 0)
           document.getElementById('progress').textContent =
             s.video + '\n' + s.frame_idx + ' / ' + s.total_frames;
-        if (s.playing && histIdx < HISTORY) {
-          hCrash[histIdx]   = c;
-          hNocrash[histIdx] = n;
+        if (s.playing) {
+          hCrash.push(c);    hCrash.shift();
+          hNocrash.push(n);  hNocrash.shift();
+          hEvents.push(false); hEvents.shift();
           histIdx++;
           drawGraph();
         }
@@ -398,11 +386,7 @@ HTML = r"""<!doctype html>
 
 @app.route("/")
 def index():
-    return render_template_string(HTML,
-        videos=_list_videos(),
-        models=list(MODELS.keys()),
-        active_model=active_model,
-    )
+    return render_template_string(HTML, videos=_list_videos())
 
 
 @app.route("/stream")
@@ -441,27 +425,6 @@ def play():
     return jsonify(ok=True)
 
 
-@app.route("/model", methods=["POST"])
-def switch_model():
-    global interp, active_model
-    name = request.args.get("name", "")
-    if name not in MODELS:
-        return jsonify(error="unknown model"), 400
-
-    _stop_event.set()
-    if _player_thread and _player_thread.is_alive():
-        _player_thread.join(timeout=2.0)
-
-    print(f"Switching to {name} model…")
-    interp = load_model(MODELS[name])
-    active_model = name
-    with _lock:
-        _state["model"] = name
-        _state["frame_jpeg"] = None
-    print(f"Model loaded: {name}")
-    return jsonify(ok=True, model=name)
-
-
 @app.route("/mqtt", methods=["POST"])
 def toggle_mqtt():
     with _lock:
@@ -488,11 +451,9 @@ if __name__ == "__main__":
     publisher = CrashPublisher(MQTT_HOST, MQTT_PORT, cooldown_s=CRASH_COOLDOWN_S)
     print(f"MQTT publisher     : {MQTT_HOST}:{MQTT_PORT}")
 
-    active_model = "good_conditions"
-    print(f"Loading {active_model} model…")
-    interp = load_model(MODELS[active_model])
-    _state["model"] = active_model
-    print("Model loaded (EdgeTPU)\n")
+    print("Loading models…")
+    extractor, ext_in, ext_out, lstm = load_models()
+    print("Models loaded (EdgeTPU + LSTM)\n")
     DEMO_DIR.mkdir(exist_ok=True)
     print(f"Demo videos folder : {DEMO_DIR}")
     print(f"Open in browser    : http://<board-ip>:{args.port}\n")

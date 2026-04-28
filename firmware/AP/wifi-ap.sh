@@ -26,14 +26,18 @@ start_ap() {
     # Stop any system dnsmasq to avoid port conflicts
     systemctl stop dnsmasq 2>/dev/null || true
 
-    # Stop NetworkManager control of AP interface
-    nmcli device set "$AP_IF" managed no 2>/dev/null || true
+    # Kill any leftover hostapd/dnsmasq from a previous run
+    [[ -f "$HOSTAPD_PID" ]] && kill "$(cat "$HOSTAPD_PID")" 2>/dev/null || killall hostapd 2>/dev/null || true
+    [[ -f "$DNSMASQ_PID" ]] && kill "$(cat "$DNSMASQ_PID")" 2>/dev/null || killall dnsmasq 2>/dev/null || true
+    rm -f "$HOSTAPD_PID" "$DNSMASQ_PID"
 
-    # Configure AP interface
+    # Stop NetworkManager control of AP interface and let it settle
+    nmcli device set "$AP_IF" managed no 2>/dev/null || true
+    sleep 1
+
+    # Bring interface DOWN so hostapd can configure nl80211 driver mode
     ip link set "$AP_IF" down
     ip addr flush dev "$AP_IF"
-    ip addr add "$AP_IP" dev "$AP_IF"
-    ip link set "$AP_IF" up
 
     # Enable IPv4 forwarding
     sysctl -w net.ipv4.ip_forward=1
@@ -48,13 +52,26 @@ start_ap() {
     iptables -C FORWARD -i "$UP_IF" -o "$AP_IF" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
         iptables -A FORWARD -i "$UP_IF" -o "$AP_IF" -m state --state RELATED,ESTABLISHED -j ACCEPT
 
-    # Start dnsmasq
-    dnsmasq -C "$DNSMASQ_CONF" >/tmp/dnsmasq.log 2>&1 &
-    echo $! > "$DNSMASQ_PID"
-
-    # Start hostapd
+    # Start hostapd first — it configures AP mode and brings the interface up
     hostapd "$HOSTAPD_CONF" >/tmp/hostapd.log 2>&1 &
     echo $! > "$HOSTAPD_PID"
+
+    # Wait for hostapd to bring the interface up, then assign IP
+    for i in $(seq 1 10); do
+        sleep 1
+        if ip link show "$AP_IF" | grep -q "UP"; then
+            break
+        fi
+        if [[ $i -eq 10 ]]; then
+            echo "[!] hostapd failed to bring up $AP_IF — check /tmp/hostapd.log"
+            exit 1
+        fi
+    done
+    ip addr add "$AP_IP" dev "$AP_IF" 2>/dev/null || true
+
+    # Start dnsmasq after IP is assigned
+    dnsmasq -C "$DNSMASQ_CONF" >/tmp/dnsmasq.log 2>&1 &
+    echo $! > "$DNSMASQ_PID"
 
     echo "[+] AP started"
     echo "    SSID via $AP_IF"
