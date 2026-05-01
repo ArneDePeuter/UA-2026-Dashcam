@@ -71,15 +71,5 @@ services:
       - "traefik.http.middlewares.strip-api.stripprefix.prefixes=/api"
       - "traefik.http.routers.device.middlewares=strip-api"
 
-  # for demo purpose only, so we have https in local development without setting up certs
-  # op run --env-file=.env -- docker compose up -d --build --remove-orphans
-  # cloudflared:
-  #   image: cloudflare/cloudflared:latest
-  #   container_name: cloudflared
-  #   command: tunnel --no-autoupdate run --token ${TUNNEL_KEY:?Tunnel key is required}
-  #   restart: always
-  #   depends_on:
-  #     - traefik
-
 volumes:
   postgres_data:
