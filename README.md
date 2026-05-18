@@ -7,7 +7,7 @@ An end-to-end IoT system that detects car crashes using on-device ML and sensor 
 For a full technical breakdown, look here:
 - [docs/architecture.md](docs/architecture.md)
 - [docs/paper.pdf](./docs/paper.pdf)
-- [docs/presentation.pdf](./docs/presentation.pdf).
+- [docs/presentation.pdf](./docs/presentation.pdf)
 
 ## Overview
 
