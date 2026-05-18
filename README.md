@@ -1,8 +1,12 @@
 # IoT Dashcam - Crash Detection System
 
+![dashcam](./docs/image.png)
+
 An end-to-end IoT system that detects car crashes using on-device ML and sensor fusion, then streams crash metadata and video to a cloud backend viewable through a web dashboard.
 
 For a full breakdown of how all components fit together, see [docs/architecture.md](docs/architecture.md).
+
+Or read our paper on our approach, see [paper.pdf](./paper.pdf)
 
 ## Overview
 

@@ -94,7 +94,7 @@ services:
     depends_on:
       - mqtt
     devices:
-      - /dev/video0:/dev/video0
+      - /dev/video1:/dev/video0
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
