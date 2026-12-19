@@ -30,7 +30,7 @@ import httpx
 # ---------------------------------------------------------------------------
 
 BASE  = os.getenv("API_BASE",    "http://device:8000")
-TOKEN = os.getenv("AUTH_TOKEN",  "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IklxaF96MTNUMUlSTlp2em9lMzgtaCJ9.eyJpc3MiOiJodHRwczovL2Rldi0xNzQ2cHp6anl1NjdyaWd5LmV1LmF1dGgwLmNvbS8iLCJzdWIiOiJPVG5SOUd4N1ZqOFpwWXVHQXFPck5sV1FaVEhOUUs4VkBjbGllbnRzIiwiYXVkIjoiaHR0cHM6Ly9hcGkuZGFzaGNhbSIsImlhdCI6MTc3NTkwMjczMiwiZXhwIjoxNzc1OTg5MTMyLCJndHkiOiJjbGllbnQtY3JlZGVudGlhbHMiLCJhenAiOiJPVG5SOUd4N1ZqOFpwWXVHQXFPck5sV1FaVEhOUUs4ViJ9.nfrN7aVyXrXSjUkJzCQy37ulK1yNC3-OB6fBijyXwMphYSNPCn9UKD5WeY1qr-jWhr960lbRF-uGAr_0FNOpliqhofnmUIDgXcDzY4aZ-681QhL4NNs_f9Q7QYRqt2hgCY2_UsMhNG802oDd_OlPfs8JzjUcUFU7obrkTW4f0e2EyaNhF_o74Wg5oYLhN0vh_0MrKtawiyhaHzRhtZV7ot1braF_5yUl7qiQdm5WfqLmk507dfxQgA48nWS66oCUXHnqEytiRGiDK66ZEqK1mtEbGCqDWekOlm986EOhKjT_AJGuccqfFZW0pMadPt3TTWPiBQHadFTIlN2Y6fMDWw")
+TOKEN = os.getenv("AUTH_TOKEN")
 
 if not TOKEN:
     sys.exit("Set AUTH_TOKEN env var.")
